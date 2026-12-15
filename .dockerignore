@@ -1,0 +1,10 @@
+*
+!pyproject.toml
+!LICENSE
+!src/
+!src/netsec_mcp/
+!src/netsec_mcp/*.py
+!data/
+!data/sample_telemetry.json
+**/__pycache__
+**/*.egg-info

@@ -1,0 +1,235 @@
+{
+  "body": {
+    "time": "2026-01-02T12:10:00Z",
+    "vendor": "pan-os",
+    "fields": {
+      "src": "192.0.2.10",
+      "dst": "203.0.113.10",
+      "sport": 50100,
+      "dport": 443,
+      "proto": 6,
+      "action": "allow",
+      "rule": "web-0"
+    },
+    "reason": "Origin unreachable after edge rejection",
+    "fix": "Reduce request body to 8192 bytes or less",
+    "sase": [
+      "ZPA App Connector connected via 198.51.100.5",
+      "ZIA SSL bypass private app"
+    ],
+    "waf": [
+      "billing-api.example.com AWS WAF BLOCK body 9130 bytes exceeds 8192 byte rule"
+    ],
+    "capture": "TLS session closed after HTTP 403"
+  },
+  "syn": {
+    "time": "2026-01-02T12:11:00Z",
+    "vendor": "gaia",
+    "fields": {
+      "src": "192.0.2.11",
+      "dst": "203.0.113.11",
+      "s_port": 50101,
+      "service": 443,
+      "proto": 6,
+      "action": "Drop",
+      "rule_name": "web-1"
+    },
+    "reason": "First packet is not SYN. Return path uses different gateway",
+    "fix": "Restore symmetric transit routes",
+    "sase": [
+      "ZIA SSL inspection passed"
+    ],
+    "waf": [],
+    "capture": "ACK without SYN at secondary gateway"
+  },
+  "tags": {
+    "time": "2026-01-02T12:12:00Z",
+    "vendor": "cloudguard",
+    "fields": {
+      "src": "192.0.2.12",
+      "dst": "203.0.113.12",
+      "s_port": 50102,
+      "service": 5432,
+      "proto": 6,
+      "action": "Drop",
+      "rule_name": "web-2"
+    },
+    "reason": "CloudGuard GWLB drop. Missing PCI-DB dynamic tag",
+    "fix": "Restore PCI-DB tag and verify dynamic membership",
+    "sase": [
+      "ZIA SSL inspection passed"
+    ],
+    "waf": [],
+    "capture": "SYN retries without response"
+  },
+  "tls": {
+    "time": "2026-01-02T12:13:00Z",
+    "vendor": "fortigate",
+    "fields": {
+      "srcip": "192.0.2.13",
+      "dstip": "203.0.113.13",
+      "srcport": 50103,
+      "dstport": 443,
+      "proto": 6,
+      "action": "deny",
+      "policyid": "web-3"
+    },
+    "reason": "Banking mTLS failed during SSL inspection at payment.example.com",
+    "fix": "Verify client identity and scope an approved no-decrypt exception to payment.example.com",
+    "sase": [
+      "ZIA SSL inspection passed"
+    ],
+    "waf": [],
+    "capture": "TLS certificate required alert"
+  },
+  "policy": {
+    "time": "2026-01-02T12:14:00Z",
+    "vendor": "srx",
+    "fields": {
+      "source-address": "192.0.2.14",
+      "destination-address": "203.0.113.14",
+      "source-port": 50104,
+      "destination-port": 443,
+      "protocol-id": 6,
+      "event-id": "RT_FLOW_SESSION_DENY",
+      "policy-name": "web-4"
+    },
+    "reason": "SRX settlement policy deny for settlement.example.com",
+    "fix": "Review connector to settlement HTTPS permit",
+    "sase": [
+      "ZIA SSL inspection passed"
+    ],
+    "waf": [],
+    "capture": "SYN retries without response"
+  },
+  "allow": {
+    "time": "2026-01-02T12:15:00Z",
+    "vendor": "asa",
+    "fields": {
+      "SrcIP": "192.0.2.15",
+      "DstIP": "203.0.113.15",
+      "SrcPort": 50105,
+      "DstPort": 443,
+      "Protocol": 6,
+      "AccessControlRuleAction": "Allow",
+      "AccessControlRuleName": "web-5"
+    },
+    "reason": "Session established",
+    "fix": "Keep current policy",
+    "sase": [
+      "ZIA SSL inspection passed"
+    ],
+    "waf": [],
+    "capture": "No sample"
+  },
+  "reset": {
+    "time": "2026-01-02T12:16:00Z",
+    "vendor": "aws",
+    "fields": {
+      "src_ip": "192.0.2.16",
+      "dest_ip": "203.0.113.16",
+      "src_port": 50106,
+      "dest_port": 443,
+      "proto": 6,
+      "action": "allowed",
+      "signature": "web-6"
+    },
+    "reason": "Application reset after permit",
+    "fix": "Check application timeout",
+    "sase": [
+      "ZIA SSL inspection passed"
+    ],
+    "waf": [],
+    "capture": "Server RST"
+  },
+  "edge": {
+    "time": "2026-01-02T12:17:00Z",
+    "vendor": "azure",
+    "fields": {
+      "SourceIp": "192.0.2.17",
+      "DestinationIp": "203.0.113.17",
+      "SourcePort": 50107,
+      "DestinationPort": 443,
+      "Protocol": 6,
+      "Action": "Allow",
+      "Rule": "web-7"
+    },
+    "reason": "Edge refused request",
+    "fix": "Review rate limit",
+    "sase": [
+      "ZIA SSL inspection passed"
+    ],
+    "waf": [
+      "Cloudflare BLOCK rate limit"
+    ],
+    "capture": "No sample"
+  },
+  "bot": {
+    "time": "2026-01-02T12:18:00Z",
+    "vendor": "sonicwall",
+    "fields": {
+      "src": "192.0.2.18",
+      "dst": "203.0.113.18",
+      "sport": 50108,
+      "dport": 443,
+      "proto": 6,
+      "fw_action": "allow",
+      "rule": "web-8"
+    },
+    "reason": "Bot challenge",
+    "fix": "Review client challenge",
+    "sase": [
+      "ZIA SSL inspection passed"
+    ],
+    "waf": [
+      "CloudGuard AppSec BLOCK bot"
+    ],
+    "capture": "No sample"
+  },
+  "branch": {
+    "time": "2026-01-02T12:19:00Z",
+    "vendor": "sophos",
+    "fields": {
+      "src_ip": "192.0.2.19",
+      "dst_ip": "203.0.113.19",
+      "src_port": 50109,
+      "dst_port": 443,
+      "protocol": 6,
+      "log_subtype": "Allowed",
+      "fw_rule_name": "web-9"
+    },
+    "reason": "Session established",
+    "fix": "Keep current policy",
+    "sase": [
+      "ZIA SSL inspection passed"
+    ],
+    "waf": [],
+    "capture": "No sample"
+  },
+  "office": {
+    "time": "2026-01-02T12:20:00Z",
+    "vendor": "watchguard",
+    "fields": {
+      "src_ip": "192.0.2.20",
+      "dst_ip": "203.0.113.20",
+      "src_port": 50110,
+      "dst_port": 443,
+      "protocol": 6,
+      "disposition": "Allow",
+      "policy": "web-10"
+    },
+    "reason": "Session established",
+    "fix": "Keep current policy",
+    "sase": [
+      "ZIA SSL inspection passed"
+    ],
+    "waf": [],
+    "capture": "No sample"
+  },
+  "silent": {
+    "sase": [],
+    "waf": [],
+    "capture": "No sample",
+    "fix": "Check upstream routing and logging"
+  }
+}

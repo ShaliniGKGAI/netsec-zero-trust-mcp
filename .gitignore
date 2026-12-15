@@ -1,0 +1,16 @@
+.venv/
+.uv*/
+uv.zip
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.env*
+audit_trail.jsonl*
+samples/*
+!samples/.gitkeep
+build/
+dist/
+.terraform*
+*.tfstate*
+.uv.zip
+.ruff_cache/
