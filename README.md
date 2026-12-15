@@ -4,7 +4,7 @@ Multi-Vendor Firewall · SASE · WAF · Financial GRC & GitOps Lifecycle
 
 Investigate synthetic financial traffic, review local evidence, and draft Zero Trust changes. Python 3.11+ · MIT · [netsec-zero-trust-mcp](https://github.com/ShaliniGKGAI/netsec-zero-trust-mcp)
 
-## 60-second hiring manager quickstart
+## 60-second quickstart
 
 Install once from the repository root. Allow additional time for the local OCR model and dependencies.
 
