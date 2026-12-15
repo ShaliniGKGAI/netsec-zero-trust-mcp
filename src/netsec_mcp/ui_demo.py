@@ -1,160 +1,165 @@
-import os
-from csv import Error as CSVError
+"""Offline chat workspace. The protected deployment runner is never imported."""
+
+import json
 
 import streamlit as st
-from openai import OpenAIError
-from PIL.Image import DecompressionBombError
 
-from netsec_mcp import agent, grc_guard, server
-from netsec_mcp.architect import CLI, PROFILES
-from netsec_mcp.ingest import IMAGES, MAX_BYTES, TYPES, image
+from netsec_mcp import agent, grc_guard
+from netsec_mcp.discovery import CONTEXT
+from netsec_mcp.ingest import TYPES
 
-st.set_page_config(page_title="Financial network security", layout="wide")
-st.caption("FINANCIAL SERVICES   /   NETWORK SECURITY")
-st.title("Zero Trust investigation console")
-st.caption("PCI-DSS v4.0  ·  GLBA Safeguards  ·  FFIEC  ·  SOX    |    Read-only tools")
-a, b = st.tabs(["Agent RCA & file analysis", "Financial architecture & config planner"])
+st.set_page_config(page_title="NetSec Engineering Copilot", layout="centered")
+st.session_state.setdefault("messages", [])
+if "guard" not in st.session_state:
+    st.session_state.guard = grc_guard.Session()
 
 
 @st.fragment(run_every="5s")
-def trail():
+def audit_status():
     try:
         rows = grc_guard.verify()
-        st.caption(f"SHA-256 chain verified · {len(rows)} events · latest 100 shown")
-        if rows:
-            st.dataframe(rows[-100:][::-1], hide_index=True)
-    except ValueError:
-        st.error(
-            "Audit verification failed. Preserve the file and investigate before continuing."
-        )
+        st.caption(f"SHA-256 verified · {len(rows)} audit events")
+        with st.expander("Audit trail"):
+            st.json(rows[-10:][::-1], expanded=False)
+    except (ValueError, OSError):
+        st.error("Audit chain unavailable or invalid. Investigate before continuing.")
 
 
-with a:
-    ticket = st.text_input("ServiceNow ticket (optional)", placeholder="INC0001234")
-    left, right = st.columns([3, 2])
-    with left:
-        prompt = st.text_area(
-            "Investigation question or log excerpt",
-            placeholder="What explains this payment gateway error?",
-            max_chars=4000,
-        )
-        upload = st.file_uploader(
-            "Log, Ethernet capture or screenshot",
-            type=TYPES,
-            help="8 MiB maximum. UTF-8 text up to 256 KiB. Screenshots up to 6 megapixels.",
-        )
-        if (
-            upload
-            and upload.size <= MAX_BYTES
-            and upload.name.lower().split(".")[-1] in IMAGES
-        ):
-            try:
-                st.image(
-                    image(upload.getvalue()),
-                    caption="Original screenshot · local preview",
-                    width=360,
-                )
-            except (ValueError, OSError, DecompressionBombError):
-                st.error("Cannot preview this image.")
-        st.caption(
-            "Local processing only. Use synthetic data. Demo buttons ignore the question and attachment."
-        )
-        selected = (
-            "local"
-            if st.button(
-                "Analyze evidence",
-                type="primary",
-                disabled=not (prompt.strip() or upload),
-            )
-            else None
-        )
-    with right:
-        st.subheader("Run a financial demo")
-        for key, label in [
-            ("body", "billing-api.example.com · 8 KB WAF block"),
-            ("tags", "CloudGuard · PCI-DB tag drop"),
-            ("policy", "Juniper SRX · settlement denial"),
-            ("syn", "Check Point · asymmetric routing"),
-            ("tls", "Banking mTLS · SSL inspection failure"),
-        ]:
-            if st.button(label, use_container_width=True):
-                selected = key
-    if selected:
-        st.session_state.pop("report", None)
-        try:
-            args = {}
-            if selected == "local":
-                args["prompt"] = prompt
-                if upload:
-                    if upload.size > MAX_BYTES:
-                        raise ValueError
-                    args.update(name=upload.name, data=upload.getvalue())
-            with st.spinner("Correlating evidence"):
-                st.session_state.report = agent.run(selected, ticket, False, **args)
-        except (
-            ValueError,
-            OSError,
-            DecompressionBombError,
-            CSVError,
-            RecursionError,
-            TypeError,
-        ):
-            st.error(
-                "Analysis failed. Check the ticket, file type, size, encoding and audit integrity."
-            )
-    if "report" in st.session_state:
-        result = st.session_state.report
-        st.divider()
-        for label, value in result["RCA"].items():
-            st.subheader(label)
-            if isinstance(value, dict):
-                st.caption("DLP preview · scrubbed evidence")
-                st.json(value)
-            else:
-                st.text(value)
-        with st.expander("GitOps pull request · review only"):
-            st.code(result["Terraform"], language="hcl")
-            st.code(result["Ansible"], language="yaml")
-        st.subheader("ServiceNow resolution draft")
-        st.text(result["ServiceNow"])
-        if os.getenv("OPENAI_API_KEY") and st.button(
-            "Send displayed evidence and recovery plan to OpenAI"
-        ):
-            try:
-                result["Model"] = grc_guard.Session().scrub(
-                    agent.interpret(
-                        result["RCA"]["2 Evidence"], result["RCA"]["4 Recovery"]
-                    )
-                )
-            except (OpenAIError, ValueError, IndexError, TypeError):
-                st.error("Model unavailable. The offline report remains available.")
-        if "Model" in result:
-            st.text(result["Model"])
-        if st.button("Clear report"):
-            del st.session_state.report
-            st.rerun()
-    with st.expander("Live audit_trail.jsonl"):
-        trail()
-with b:
-    x, y, z = st.columns([2, 1, 1])
-    profile = x.selectbox(
-        "Financial enclave", PROFILES, format_func=lambda k: PROFILES[k][0]
+def artifacts(draft, index):
+    st.caption(
+        "Review only · Independent peer review and approved CHG required. Nothing is pushed."
     )
-    cloud = y.selectbox("Cloud", ["AWS", "Azure", "Hybrid"])
-    vendor = z.selectbox("Platform", CLI)
-    if st.button("Generate design", type="primary"):
-        try:
-            d = server.design_security_architecture(profile, cloud, vendor, ticket)
-            st.code(d["topology"], language="text")
-            st.dataframe(d["matrix"], hide_index=True)
-            for item in d["controls"]:
-                st.write(item)
-            for name, lang in [
-                ("terraform", "hcl"),
-                ("ansible", "yaml"),
-                ("cli", "bash"),
-            ]:
-                st.subheader(name.title())
-                st.code(d[name], language=lang)
-        except ValueError:
-            st.error("Check ticket and audit integrity.")
+    with st.expander("Inputs and change scope"):
+        st.json(draft["intent"])
+    with st.expander("Pre-change HA and health"):
+        st.write(draft["health_note"])
+        st.code(draft["health"], language="bash")
+        st.markdown(f"[Health reference]({draft['health_url']})")
+    with st.expander("Vendor CLI and verification", expanded=True):
+        if draft.get("configuration_cli"):
+            st.caption(
+                "Candidate commands only. Review names, platform release, object bindings and ordering before use."
+            )
+            st.code(draft["configuration_cli"], language="bash")
+            st.markdown(f"[Configuration reference]({draft['configuration_url']})")
+        else:
+            st.caption(
+                "Configuration syntax needs platform-specific review. Only read-only checks are available here."
+            )
+        st.code(draft["native_cli"], language="bash")
+        st.markdown(f"[Read-only reference]({draft['native_url']})")
+    with st.expander("Terraform and Ansible"):
+        st.caption(
+            "Terraform inputs and local Ansible assertions. Bind to an approved module before implementation."
+        )
+        st.code(draft["terraform"], language="hcl")
+        st.code(draft["ansible"], language="yaml")
+    with st.expander("Validation, rollback and ServiceNow draft"):
+        st.text(draft["summary"])
+    st.download_button(
+        "Download review draft",
+        json.dumps(draft, indent=2),
+        "review-draft.json",
+        "application/json",
+        key=f"draft-{index}",
+    )
+
+
+def render(message, index):
+    with st.chat_message(message["role"]):
+        if message.get("content"):
+            st.text(message["content"])
+        for source in message.get("files", []):
+            st.caption(source)
+        if message["role"] == "user":
+            return
+        if preview := message.get("preview"):
+            with st.expander("Scrubbed inputs"):
+                st.json(preview)
+        if report := message.get("report"):
+            st.text(report["RCA"]["4 Recovery"])
+            with st.expander("DLP preview and evidence"):
+                st.json(report["RCA"]["2 Evidence"])
+            with st.expander("ServiceNow and GitOps review"):
+                st.text(report["ServiceNow"])
+                if "Terraform" in report:
+                    st.code(report["Terraform"], language="hcl")
+                    st.code(report["Ansible"], language="yaml")
+        if plan := message.get("plan"):
+            intake = message["intake"]
+            st.code(intake["topology"], language="text")
+            st.dataframe(plan["matrix"], hide_index=True)
+            with st.expander("Requirements, routing and ownership"):
+                st.dataframe(intake["traceability"], hide_index=True)
+                st.dataframe(intake["raci"], hide_index=True)
+                for item in plan["routing"] + plan["controls"]:
+                    st.write(item)
+            st.caption(
+                "Ask to check a flow, for example: Check flow Corporate Users to PCI-DB port 5432, symmetric yes."
+            )
+        if draft := message.get("draft"):
+            artifacts(draft, index)
+        if request := message.get("request"):
+            st.download_button(
+                "Download device request",
+                json.dumps(request, indent=2),
+                "device-change.json",
+                "application/json",
+                key=f"request-{index}",
+            )
+
+
+with st.sidebar:
+    st.subheader("Chat context")
+    ticket = st.text_input(
+        "ServiceNow ticket (optional)", placeholder="INC or CHG", key="ticket"
+    )
+    context = st.multiselect("Vendor / cloud (optional)", CONTEXT, key="context")
+    st.caption("Samples · synthetic inputs")
+    sample = None
+    for title, example in agent.SAMPLES.items():
+        if st.button(title, width="stretch"):
+            sample = example
+    st.divider()
+    audit_status()
+    if st.button("Clear chat", width="stretch"):
+        st.session_state.messages = []
+        st.session_state.guard = grc_guard.Session()
+        st.rerun()
+
+st.title("NetSec Engineering Copilot")
+st.caption("Multi-Vendor Firewall · SASE · WAF · Financial GRC & GitOps Lifecycle")
+messages = st.session_state.messages
+if not messages:
+    with st.chat_message("assistant"):
+        st.write("What are you investigating or changing?")
+        st.write(
+            "Paste a log, attach evidence, or describe a design. I’ll ask for missing details before drafting configuration."
+        )
+        st.caption(
+            "Offline review · Use synthetic inputs. Configuration drafts retain supplied network parameters locally. Do not enter credentials."
+        )
+for i, message in enumerate(messages):
+    render(message, i)
+entry = st.chat_input(
+    "Ask about a network issue, design or change…",
+    accept_file="multiple",
+    file_type=TYPES,
+    max_chars=12000,
+    max_upload_size=8,
+)
+if sample or entry:
+    try:
+        with st.spinner("Reviewing the request"):
+            agent.chat_turn(
+                messages,
+                sample or entry.text,
+                files=[] if sample else [(f.name, f.getvalue()) for f in entry.files],
+                context=[] if sample else context,
+                ticket_id=ticket,
+                session=st.session_state.guard,
+                new=bool(sample),
+            )
+        st.rerun()
+    except (ValueError, OSError) as exc:
+        st.error(str(exc))

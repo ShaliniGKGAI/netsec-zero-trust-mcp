@@ -23,6 +23,7 @@ def capture(data):
         dpkt.pcapng.Reader if data.startswith(b"\x0a\x0d\x0d\x0a") else dpkt.pcap.Reader
     )
     frames = resets = syns = 0
+    first_reset = None
     try:
         packets = reader(stream)
         if packets.datalink() != 1:
@@ -32,11 +33,16 @@ def capture(data):
             ip = dpkt.ethernet.Ethernet(raw).data
             tcp = getattr(ip, "data", None)
             if isinstance(tcp, dpkt.tcp.TCP):
-                resets += bool(tcp.flags & dpkt.tcp.TH_RST)
+                if tcp.flags & dpkt.tcp.TH_RST:
+                    resets += 1
+                    first_reset = first_reset or frames
                 syns += bool(tcp.flags & dpkt.tcp.TH_SYN)
     except Exception as exc:
         raise ValueError("Invalid or unsupported Ethernet capture") from exc
-    return f"Frames {frames}, TCP SYN flags {syns}, TCP resets {resets}"
+    summary = f"Frames {frames}, TCP SYN flags {syns}, TCP resets {resets}"
+    if first_reset:
+        summary += f", frame {first_reset} tcp.flags.reset=1"
+    return summary
 
 
 def image(data):

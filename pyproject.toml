@@ -7,10 +7,11 @@ name = "netsec-zero-trust-mcp"
 version = "0.1.0"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
-dependencies = ["dpkt>=1.9.8", "rapidocr-onnxruntime>=1.4,<2", "pillow>=11", "filelock>=3.16", "mcp>=1.10,<2", "openai>=1.70,<3", "streamlit>=1.40,<2"]
+dependencies = ["dpkt>=1.9.8", "rapidocr-onnxruntime>=1.4,<2", "pillow>=11", "filelock>=3.16", "mcp>=1.10,<2", "openai>=1.70,<3", "streamlit>=1.68,<2"]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "pyyaml>=6"]
+test = ["pytest>=8", "pyyaml>=6", "cryptography>=44"]
+deploy = ["cryptography>=44"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

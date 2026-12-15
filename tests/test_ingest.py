@@ -49,7 +49,7 @@ def test_capture(kind, tmp_path):
     folder.mkdir()
     name = "sample." + kind
     (folder / name).write_bytes(data)
-    assert "TCP resets 1" in server.inspect_pcap_anomalies(filename=name)
+    assert "TCP resets 1" in server.inspect_pcap_anomalies(filename=name)["records"][0]
     assert "resets observed" in agent.run(data=data, name=name)["RCA"]["3 Diagnosis"]
 
 
@@ -129,15 +129,44 @@ def test_plan(profile, marker):
 
 def test_ui():
     path = Path(__file__).resolve().parents[1] / "src/netsec_mcp/ui_demo.py"
-    app = AppTest.from_file(str(path), default_timeout=25).run()
-    assert len(app.tabs) == 2 and not app.exception
-    app.button[1].click().run()
-    assert not app.exception and app.json
-    app.text_area[0].set_value("account=87654321").run()
-    app.button[0].click().run()
-    assert "GLBA_ACCT" in str(app.json[0].value)
-    next(b for b in app.button if b.label == "Generate design").click().run()
+    app = AppTest.from_file(str(path), default_timeout=30).run()
+    assert app.chat_input and not app.exception
+    app.chat_input[0].set_value("account=87654321").run()
+    assert "GLBA_ACCT" in app.json[0].value
+    next(b for b in app.button if b.label == "Design a hybrid network").click().run()
     assert not app.exception and any("PCI-DB" in c.value for c in app.code)
+
+
+@pytest.mark.parametrize("question", ["", "Explain this event"])
+def test_upload_submit(question):
+    path = Path(__file__).resolve().parents[1] / "src/netsec_mcp/ui_demo.py"
+    app = AppTest.from_file(str(path), default_timeout=30).run()
+    app.chat_input[0].set_value(question).upload(
+        "event.log", b"policy deny", "text/plain"
+    ).run()
+    assert not app.exception
+    values = json.loads(app.json[0].value)
+    assert (
+        values["turn 1 prompt"] == question
+        and values["turn 1 file 1.log"] == "policy deny"
+    )
+
+
+def test_403_feedback():
+    path = Path(__file__).resolve().parents[1] / "src/netsec_mcp/ui_demo.py"
+    app = AppTest.from_file(str(path), default_timeout=30).run()
+    app.chat_input[0].set_value(
+        "why user is getting 403 error when trying to access a site?"
+    ).run()
+    assert "Which site" in app.text[-1].value
+    app.chat_input[0].set_value(
+        "billing.example.com, other users can connect, last worked Monday morning"
+    ).run()
+    assert not app.exception
+    assert all(
+        word in app.text[-1].value
+        for word in ("roles", "Monday morning", "billing.example.com")
+    )
 
 
 def test_syslog():

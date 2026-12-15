@@ -14,3 +14,10 @@ dist/
 *.tfstate*
 .uv.zip
 .ruff_cache/
+
+*.tfplan
+*.tfvars*
+device-change.json
+review-keys.json
+approvals.json
+inventory.json

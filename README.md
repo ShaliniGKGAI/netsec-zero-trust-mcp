@@ -1,4 +1,6 @@
-# Financial services network security agent & MCP server
+# NetSec Engineering Copilot
+
+Multi-Vendor Firewall · SASE · WAF · Financial GRC & GitOps Lifecycle
 
 Investigate synthetic financial traffic, review local evidence, and draft Zero Trust changes. Python 3.11+ · MIT · [netsec-zero-trust-mcp](https://github.com/ShaliniGKGAI/netsec-zero-trust-mcp)
 
@@ -15,9 +17,19 @@ python -m streamlit run src/netsec_mcp/ui_demo.py
 
 On macOS or Linux use `source .venv/bin/activate`. On minimal Linux systems install the OpenCV runtime libraries listed in the Dockerfile.
 
-1. **0–20 seconds** · Open http://localhost:8501 and select **billing-api.example.com**. Trace a 9,130-byte request through ZPA and PAN-OS to an 8,192-byte WAF rule. Review the four RCA sections and proposed GitOps changes.
-2. **20–40 seconds** · Paste `WAF body limit exceeded src=192.0.2.42 account=12345678` into the question box. Analyze it and compare the scrubbed evidence with the original. Expand the live SHA-256 chain. A blank ServiceNow field records UNASSIGNED.
-3. **40–60 seconds** · Open **Financial architecture & config planner**. Choose settlement, Hybrid and CloudGuard. Inspect egress restrictions, the policy matrix and review-ready Terraform and Ansible.
+1. **01 Troubleshoot & RCA** · Open http://localhost:8501 and choose the billing API demo. Inspect the cited WAF event, the PCI-DSS / GLBA / FFIEC redaction preview and the SHA-256 audit chain. You can also submit a question, log, screenshot or capture. The incident ID is optional.
+2. **02 Architecture & Design Plan** · Enter the service objective, compliance frameworks, clouds, platforms, pattern and WAN requirements. Generate the design. Review requirement traceability, topology, WAN/NetSec RACI and the zone matrix. Compare Corporate Users to Application on TCP 443 with direct PCI-DB access on TCP 5432.
+3. **03 Provision & Modify Devices (GitOps)** · Keep the design linked. Select Palo Alto and enter a synthetic scope such as `Provision the payment inspection pair and validate the canary flow`. Choose **Prepare for peer review**. Inspect the HA checks, declarative payload, vendor commands, rollback timeline and ServiceNow summary.
+
+### Device provisioning and updates
+
+Choose **Provision New Firewall / SASE Gateway** or **Modify Existing Device Policy / NAT / Route**. Select the target and, for updates, specify Policy, NAT or Route. Drafts accept an optional CHG reference. A blank ID produces an UNASSIGNED draft. A standalone draft has no deployment authority. Rehearse rollback and measure the **under-five-minute recovery target** before seeking approval.
+
+For an inspection device assigned in stage 02, enter the inventory alias, rollback reference and a CHG followed by 6-12 digits. Updates also need a current inventory revision. Download the PR draft and device request together. The request binds the draft fingerprint. Reviewers must compare that fingerprint, verify the actual plan, confirm the ServiceNow approval and authorize the execution window. A ticket number does not establish approval. A standalone Zscaler draft requires a separate approved integration.
+
+The Terraform output and local Ansible assertions carry reviewed fields and the intent digest. Free text stays in the JSON draft. Native verification commands are read-only. Linked Palo Alto and Check Point provisioning drafts also include example address configuration commands. Confirm the actual release and replace documentation addresses before use. No commands execute in the browser.
+
+The [protected Terraform runner](docs/device-changes.md) checks the saved plan, inventory, separate peer and approver signatures and change window. The console and MCP tools have no apply action. Production requires your approved modules, controlled runner, signer integration and change process. This repository has no deployment credentials or automatic deployment workflow.
 
 ### Docker
 
@@ -61,7 +73,7 @@ Use `--file samples/flow.log` with your own synthetic fixture. File or prompt an
                                   |
                          Redact + tokenize
                                   |
-                         Evidence and RCA ----> optional model review
+                         Evidence and RCA ----> optional CLI model review
                                   |
                          GitOps and INC/CHG drafts
 ```
@@ -74,9 +86,15 @@ The Python agent calls the same tool functions registered with FastMCP. TELEMETR
 | query_firewall_logs | Case or * and optional vendor → normalized network sessions |
 | query_waf_events | Case → AWS WAF, Cloudflare or CloudGuard AppSec evidence |
 | inspect_pcap_anomalies | Case or local sample basename → observations or TCP flag counts |
-| design_security_architecture | cde, settlement or sase plus AWS, Azure or Hybrid and platform → plan |
+| design_security_architecture | corporate, cde, settlement or sase with one or more clouds and platforms → plan |
 
 All five accept optional `ticket_id`. [Mappings](src/netsec_mcp/normalizer.py) cover structured PAN-OS, Gaia, CloudGuard, FortiGate, SRX RT_FLOW, FTD/ASA, AWS Network Firewall, Azure Firewall, SonicWall, Sophos XGS and WatchGuard exports. See [synthetic fixtures](data/sample_telemetry.json). JSON and CSV records with a vendor field can include native fields directly or under a JSON fields object. Free-form log interpretation uses keyword heuristics.
+
+### Evidence contract
+
+Choose a mock case explicitly in the agent. Without a case or matching attachment it requests evidence. The four telemetry tools return JSON objects with source, origin, case, count, records, status, message and instruction. Clients that previously consumed arrays or strings should read records. For example, query_waf_events with case policy returns count 0 and status NO_TELEMETRY_MATCH.
+
+Reports cite observed fields or scrubbed attachment locations. Empty sources trigger "No matching telemetry found" and a request for a log, packet capture or affected 5-tuple. Independent observations remain visible. Incomplete investigations withhold change drafts. See [AGENTS.md](AGENTS.md) for citation, hypothesis and command requirements.
 
 ## Financial GRC compliance matrix
 
@@ -93,21 +111,59 @@ This lab demonstrates engineering controls. It cannot certify compliance. The sp
 
 - Use synthetic data. Each investigation gets a fresh 16-byte salt. Standalone calls start new sessions. Short SHA-256 tokens can collide. Audit entries record time, tool, ticket metadata and chain links. Verification catches edits against retained hashes. Detecting complete rewrites and truncation requires independent checkpoints.
 - The UI processes files in memory and displays the original screenshot locally. No temporary upload files are created. Inputs are limited to 8 MiB, 6 MP for PNG/JPG/JPEG and 256 KiB for UTF-8 LOG/TXT/JSON/CSV. Structured processing takes up to 100 records and evidence previews use up to 12,000 characters. PCAP/PCAPNG analysis reads up to 5,000 Ethernet frames. MCP capture reads are limited to simple basenames in ./samples/.
-- Offline OCR, pattern filters and control stripping can miss secrets or misinterpret evidence. They cannot eliminate prompt injection. Inspect the preview. The UI requires a separate send action for model review. The CLI uses OPENAI_API_KEY automatically unless --offline is supplied. OPENAI_MODEL overrides the model. Only scrubbed evidence and a proposed plan enter the model conversation. The model can request one read-only plan function.
-- Terraform locals and Ansible assertions describe and check proposed configuration. Bind them to reviewed provider modules before deployment. CLI examples assume existing zone aliases, address objects and policy ordering. Review TLS exceptions by owner, endpoint and expiry.
+- Offline OCR, pattern filters and control stripping can miss secrets or misinterpret evidence. They cannot eliminate prompt injection. Inspect the preview. Streamlit runs locally and never invokes the OpenAI API, even when a key is set. The CLI uses OPENAI_API_KEY automatically unless --offline is supplied. OPENAI_MODEL overrides the model. Only scrubbed evidence and a proposed plan enter the model conversation. For complete mock cases the model can select one supplied citation. Free-form model claims are discarded. Local uploads and incomplete cases skip model calls.
+- Terraform locals and Ansible assertions describe and check proposed configuration. Bind them to reviewed provider modules before deployment. The planner displays PAN-OS 11.1 and Check Point R81.20 object examples separately from read-only checks. Confirm versions before use. The audit evaluates proposed TCP paths and design assumptions only. It cannot attest compliance or deployed state. Review TLS exceptions by owner, endpoint and expiry.
 
-## Local stdio clients
+## Investigate in VS Code with Codex
 
-Replace paths with absolute paths to the installed interpreter. On Unix use /path/to/repo/.venv/bin/python. Launch in a writable working directory for audit and samples. Restart the client after editing. No key is needed.
+Codex chat supplies the reasoning. The repository supplies four [native skills](https://developers.openai.com/codex/skills/) and a local read-only MCP server. Use [ChatGPT sign-in with a plan that includes Codex](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan). Plan limits and workspace permissions apply. No separate OpenAI API key or vendor account is needed for this path.
 
-[Codex](https://developers.openai.com/codex/mcp/) · ~/.codex/config.toml
+1. Complete the Python installation above. Open the repository root in VS Code, install the [Codex extension](https://developers.openai.com/codex/ide/) and sign in with ChatGPT. Use a local workspace session.
+2. Review [.codex/config.toml](.codex/config.toml) and the playbooks before trusting the project in Codex. Project configuration requires a trusted project. The checked-in Windows example uses the root as the working directory. On macOS or Linux change the command to `.venv/bin/python`.
+3. Reload the extension and open a new chat. Type `$` to select a skill. Ask Codex to list the five tools on `netsec`. If the CLI is installed, run `codex mcp get netsec` at the root to check configuration. Listing the registration alone does not confirm server startup.
+4. Try the examples below. Ask for a four-part RCA with supporting evidence and a proposed change for review. For an unspecified incident, answer the missing triage questions first.
+
+| Playbook | Paste into Codex chat |
+|---|---|
+| [Firewall](.agents/skills/firewall-rca-triage/SKILL.md) | `$firewall-rca-triage Investigate mock case syn. Explain which observation supports asymmetric routing and what could disprove it.` |
+| [HTTP 403](.agents/skills/waf-http403-investigation/SKILL.md) | `$waf-http403-investigation A user gets HTTP 403. Ask for missing context before deciding which logs to compare.` |
+| [SASE](.agents/skills/sase-zerotrust-diagnostics/SKILL.md) | `$sase-zerotrust-diagnostics Trace mock case tls from ZIA through the firewall and capture. Separate observations from hypotheses.` |
+| [Financial design](.agents/skills/financial-architecture-planner/SKILL.md) | `$financial-architecture-planner Plan a Hybrid settlement gateway with CloudGuard. Include the five-tuples, egress restrictions and rollback checks.` |
+
+For a full demo, try `$waf-http403-investigation Use netsec mock case body for billing-api.example.com. Correlate SASE, firewall, WAF and capture evidence. Draft an INC summary and a review-only fix.`
+
+Codex chat requires connectivity. Treat prompts and tool outputs as data shared with Codex. Use synthetic examples. The local DLP layer does not scrub text you type directly into chat. Live vendor logs are outside this server. Streamlit is a separate offline sandbox and does not load Codex skills or use subscription credentials.
+
+### MCP registration
+
+The [Codex MCP configuration](https://developers.openai.com/codex/mcp/) launches [server.py](src/netsec_mcp/server.py) as a package module so relative imports resolve. Streamlit does not need to run. The project example is ready to copy for Windows.
+
+```toml
+# Trusted project, launched from the repository root on Windows.
+# For macOS/Linux replace the command with ".venv/bin/python".
+# For user-level config set both command and cwd to absolute paths.
+[mcp_servers.netsec]
+command = ".venv/Scripts/python.exe"
+args = ["-m", "netsec_mcp.server"]
+cwd = "."
+startup_timeout_sec = 30
+env = { TELEMETRY_MODE = "mock" }
+```
+
+If the extension starts in a different folder, set both paths explicitly. For a user-level setup, merge the following into `~/.codex/config.toml` **instead of** registering the same server twice. Replace both example paths. Use a writable working directory for the audit file and samples.
 
 ```toml
 [mcp_servers.netsec]
 command = 'C:\path\to\repo\.venv\Scripts\python.exe'
 args = ["-m", "netsec_mcp.server"]
 cwd = 'C:\path\to\repo'
+startup_timeout_sec = 30
+env = { TELEMETRY_MODE = "mock" }
 ```
+
+### Other stdio clients
+
+Replace the interpreter path below with the absolute path to your virtual environment's Python. On Unix use /path/to/repo/.venv/bin/python.
 
 [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers) · claude_desktop_config.json
 

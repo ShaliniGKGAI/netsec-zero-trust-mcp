@@ -48,7 +48,7 @@ def test_session(ip):
     "ticket_id", [None, "", "INC0012345", "RITM0012345", "CHG0012345", "PRB0012345"]
 )
 def test_ticket(ticket_id):
-    assert len(agent.run(ticket_id=ticket_id)["RCA"]) == 4
+    assert len(agent.run("body", ticket_id=ticket_id)["RCA"]) == 4
     assert {r["ticket_id"] for r in g.verify()} == {ticket_id or "UNASSIGNED"}
 
 
@@ -83,7 +83,7 @@ def test_plans(profile):
 
 
 def test_all():
-    rows = s.query_firewall_logs(T, "*")
+    rows = s.query_firewall_logs(T, "*")["records"]
     assert len({r["vendor"] for r in rows}) == 11
     assert all(
         r["src_ip"].startswith("IP_TOKEN_") and r["action"] != "unknown" for r in rows

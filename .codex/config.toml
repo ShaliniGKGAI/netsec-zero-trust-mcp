@@ -1,0 +1,9 @@
+# Trusted project, launched from the repository root on Windows.
+# For macOS/Linux replace the command with ".venv/bin/python".
+# For user-level config set both command and cwd to absolute paths.
+[mcp_servers.netsec]
+command = ".venv/Scripts/python.exe"
+args = ["-m", "netsec_mcp.server"]
+cwd = "."
+startup_timeout_sec = 30
+env = { TELEMETRY_MODE = "mock" }
