@@ -17,17 +17,28 @@ python -m streamlit run src/netsec_mcp/ui_demo.py
 
 On macOS or Linux use `source .venv/bin/activate`. On minimal Linux systems install the OpenCV runtime libraries listed in the Dockerfile.
 
-1. **01 Troubleshoot & RCA** · Open http://localhost:8501 and choose the billing API demo. Inspect the cited WAF event, the PCI-DSS / GLBA / FFIEC redaction preview and the SHA-256 audit chain. You can also submit a question, log, screenshot or capture. The incident ID is optional.
-2. **02 Architecture & Design Plan** · Enter the service objective, compliance frameworks, clouds, platforms, pattern and WAN requirements. Generate the design. Review requirement traceability, topology, WAN/NetSec RACI and the zone matrix. Compare Corporate Users to Application on TCP 443 with direct PCI-DB access on TCP 5432.
-3. **03 Provision & Modify Devices (GitOps)** · Keep the design linked. Select Palo Alto and enter a synthetic scope such as `Provision the payment inspection pair and validate the canary flow`. Choose **Prepare for peer review**. Inspect the HA checks, declarative payload, vendor commands, rollback timeline and ServiceNow summary.
+Open http://localhost:8501. Chat runs offline without an API key. Set an optional ticket and platform in the sidebar or try a synthetic sample.
+
+1. Ask `who are you` for copyable prompts or `Compare ZPA and ZIA` for an offline explanation with references.
+2. Choose **Troubleshoot a 403** to see cited evidence, redaction and the audit trail. Attach multiple logs, captures or screenshots directly in chat.
+3. Choose **Design a hybrid network** to review the topology, responsibilities and policy matrix. Try `Check flow Corporate Users to PCI-DB port 5432, symmetric yes`.
+4. Ask `Configure FortiGate BGP`. Answer in numbered lines or with labeled phrases such as `local ASN 64512; peer ASN 64513`. Ask for an explanation mid-task, then continue. **Clear chat** resets conversation memory and the masking session. The audit chain persists.
+
+### Offline engineering workflows
+
+Ask 'Who owns WAN failover?' or compare several terms with 'TCP vs UDP vs QUIC'. The [knowledge catalog](src/netsec_mcp/knowledge_brain.py) matches curated English terms in six areas covering protocols, VPN, SASE, hybrid WAN, firewalls and web security, and AI/MCP. Ownership is a proposed RACI. Unknown terms may need clarification.
+
+Ask 'How to troubleshoot IKEv2' for a [four-step runbook](src/netsec_mcp/troubleshooting_playbooks.py). Report an active failure or attach synthetic evidence for triage. The engine separates scope, layer checks, read-only verification and controlled rollback. Evidence-backed proposals use Terraform inputs and Ansible assertions for peer review. Without evidence, a runbook offers verification steps and withholds a change. The recovery interval is a rehearsal target.
+
+Examples use [TShark](https://www.wireshark.org/docs/man-pages/tshark.html) against an existing authorized capture named capture.pcapng. Install it separately only to run those commands. The app never executes them. Offline packet summaries cannot prove correlation with a specific encrypted request. Local audit checks read the configured JSONL chain. Keep all examples synthetic and independent of employer systems.
 
 ### Device provisioning and updates
 
-Choose **Provision New Firewall / SASE Gateway** or **Modify Existing Device Policy / NAT / Route**. Select the target and, for updates, specify Policy, NAT or Route. Drafts accept an optional CHG reference. A blank ID produces an UNASSIGNED draft. A standalone draft has no deployment authority. Rehearse rollback and measure the **under-five-minute recovery target** before seeking approval.
+Describe the target and desired change. The offline parser recognizes English keywords and labeled IPv4 parameters. Drafts retain supplied network values locally. Use synthetic inputs. Review native snippets against the target release and supply missing bindings such as device-specific filters and object names. Unsupported combinations show verification checks only. Rehearse rollback before approval.
 
-For an inspection device assigned in stage 02, enter the inventory alias, rollback reference and a CHG followed by 6-12 digits. Updates also need a current inventory revision. Download the PR draft and device request together. The request binds the draft fingerprint. Reviewers must compare that fingerprint, verify the actual plan, confirm the ServiceNow approval and authorize the execution window. A ticket number does not establish approval. A standalone Zscaler draft requires a separate approved integration.
+After a design, set the sidebar CHG and send `prepare request device=edge location=AWS rollback=rb1` with your actual inventory details. For updates append `revision=current-revision` with the actual inventory revision. Download the PR draft and device request together. The request binds the draft fingerprint. Reviewers must compare that fingerprint, verify the actual plan, confirm the ServiceNow approval and authorize the execution window. A ticket number does not establish approval. A standalone Zscaler draft requires a separate approved integration.
 
-The Terraform output and local Ansible assertions carry reviewed fields and the intent digest. Free text stays in the JSON draft. Native verification commands are read-only. Linked Palo Alto and Check Point provisioning drafts also include example address configuration commands. Confirm the actual release and replace documentation addresses before use. No commands execute in the browser.
+The Terraform output and local Ansible assertions carry reviewed fields from the request. Native verification commands are read-only. Linked Palo Alto and Check Point provisioning drafts also include example address configuration commands. Confirm the actual release and replace documentation addresses before use. No commands execute in the browser.
 
 The [protected Terraform runner](docs/device-changes.md) checks the saved plan, inventory, separate peer and approver signatures and change window. The console and MCP tools have no apply action. Production requires your approved modules, controlled runner, signer integration and change process. This repository has no deployment credentials or automatic deployment workflow.
 
@@ -73,7 +84,7 @@ Use `--file samples/flow.log` with your own synthetic fixture. File or prompt an
                                   |
                          Redact + tokenize
                                   |
-                         Evidence and RCA ----> optional CLI model review
+                         Evidence and RCA ----> local citation review
                                   |
                          GitOps and INC/CHG drafts
 ```
@@ -110,8 +121,8 @@ This lab demonstrates engineering controls. It cannot certify compliance. The sp
 ### Data handling
 
 - Use synthetic data. Each investigation gets a fresh 16-byte salt. Standalone calls start new sessions. Short SHA-256 tokens can collide. Audit entries record time, tool, ticket metadata and chain links. Verification catches edits against retained hashes. Detecting complete rewrites and truncation requires independent checkpoints.
-- The UI processes files in memory and displays the original screenshot locally. No temporary upload files are created. Inputs are limited to 8 MiB, 6 MP for PNG/JPG/JPEG and 256 KiB for UTF-8 LOG/TXT/JSON/CSV. Structured processing takes up to 100 records and evidence previews use up to 12,000 characters. PCAP/PCAPNG analysis reads up to 5,000 Ethernet frames. MCP capture reads are limited to simple basenames in ./samples/.
-- Offline OCR, pattern filters and control stripping can miss secrets or misinterpret evidence. They cannot eliminate prompt injection. Inspect the preview. Streamlit runs locally and never invokes the OpenAI API, even when a key is set. The CLI uses OPENAI_API_KEY automatically unless --offline is supplied. OPENAI_MODEL overrides the model. Only scrubbed evidence and a proposed plan enter the model conversation. For complete mock cases the model can select one supplied citation. Free-form model claims are discarded. Local uploads and incomplete cases skip model calls.
+- The UI processes files in memory and retains extracted evidence in the chat session. Each turn supports up to eight attachments totaling 16 MiB. No temporary upload files are created. Inputs are limited to 8 MiB, 6 MP for PNG/JPG/JPEG and 256 KiB for UTF-8 LOG/TXT/JSON/CSV. Structured processing takes up to 100 records and evidence previews use up to 12,000 characters. PCAP/PCAPNG analysis reads up to 5,000 Ethernet frames. MCP capture reads are limited to simple basenames in ./samples/.
+- Offline OCR, pattern filters and control stripping can miss secrets or misinterpret evidence. They cannot eliminate prompt injection. Inspect the preview. Both Streamlit and the CLI run offline. The optional CLI citation review is deterministic and local. The legacy --offline flag skips that extra review. No paid API, vendor account or hosted model is required.
 - Terraform locals and Ansible assertions describe and check proposed configuration. Bind them to reviewed provider modules before deployment. The planner displays PAN-OS 11.1 and Check Point R81.20 object examples separately from read-only checks. Confirm versions before use. The audit evaluates proposed TCP paths and design assumptions only. It cannot attest compliance or deployed state. Review TLS exceptions by owner, endpoint and expiry.
 
 ## Investigate in VS Code with Codex

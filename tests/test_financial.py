@@ -96,7 +96,7 @@ def test_capture_boundary():
         s.inspect_pcap_anomalies(T, filename="../case.pcap")
 
 
-def test_live_boundary(monkeypatch):
+def test_local_review_boundary(monkeypatch):
     def model(payload, fix):
         assert "192.0.2." not in str(payload)
         assert "8192" in fix
@@ -104,7 +104,7 @@ def test_live_boundary(monkeypatch):
 
     monkeypatch.setenv("OPENAI_API_KEY", "stub")
     monkeypatch.setattr(agent, "interpret", model)
-    assert agent.run("body", T, True)["Model"] == "review"
+    assert agent.run("body", T, True)["Local review"] == "review"
     assert s.investigation.get() is None
 
 

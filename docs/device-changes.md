@@ -4,7 +4,7 @@ The planner exports one desired device change at a time. It grants no deployment
 
 ## Prepare the request
 
-In Corporate network design, generate a design, review the proposed flows, then open Device change request. Choose a new device or an existing inventory alias. Supply the location, change reference and rollback runbook or snapshot reference. Updates also require the current inventory revision. Download device-change.json and submit it through the approved private change repository.
+Generate a design in chat and review the proposed flows. Set the CHG in the sidebar. Send `prepare request device=edge location=AWS rollback=rb1` with the intended inventory alias, location and rollback reference. For updates append `revision=rev1` with the actual current revision. Download device-change.json and submit it through the approved private change repository.
 
 The request carries named segments, proposed controls and a fingerprint of the design. The flow checker tests hypothetical inputs independently. It cannot confirm the actual routing or enforce a maintenance window. Never deploy example addresses. Keep real change artifacts out of this public repository.
 

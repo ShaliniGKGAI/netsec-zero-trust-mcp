@@ -121,30 +121,18 @@ LABELS = {
 
 
 def intent(text, previous=None):
-    if re.search(
-        r"\b(?:why|troubleshoot|diagnose|investigate|outage|not working|is down|unreachable)\b",
-        text,
-        re.IGNORECASE,
-    ):
-        return "rca"
-    if re.search(
-        r"\b(troubleshoot|diagnose|outage|rca|403|timeout|not working|failing|is down)\b",
-        text,
-        re.IGNORECASE,
-    ):
-        return "rca"
     for name, pattern in (
         (
             "provision",
             r"provision|deploy a new|new (?:device|firewall(?! rule)|gateway|appliance)",
         ),
-        ("design", r"design|architecture|topology"),
+        ("design", r"design|architect|architecture|topology"),
         ("bgp", r"bgp|ebgp|ibgp"),
         ("pbr", r"pbr|policy[- ]based routing|policy route"),
         ("nat", r"nat|snat|dnat|dipp"),
         (
             "route",
-            r"static rout(?:e|ing)|(?:add|create|configure|modify|change|update) (?:a |the )?route|routing",
+            r"static rout(?:e|ing)|(?:add|create|configure|modify|change|update) (?:a |the )?route|routing|^routes?",
         ),
         (
             "policy",
@@ -153,7 +141,7 @@ def intent(text, previous=None):
     ):
         if re.search(r"\b(?:" + pattern + r")\b", text, re.IGNORECASE):
             return name
-    return previous or "rca"
+    return previous
 
 
 def required(task):

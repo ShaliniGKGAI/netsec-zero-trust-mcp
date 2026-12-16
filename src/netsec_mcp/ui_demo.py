@@ -55,18 +55,18 @@ STARTERS = (
         "troubleshoot",
     ),
     (
-        "Multi-Cloud Architecture Design",
+        "Hybrid AWS + Azure Architecture",
         "Design a PCI-DSS hybrid AWS + Azure network with Check Point & Palo Alto",
         "hub",
     ),
     (
-        "NAT & Policy Change",
+        "Guided NAT / Policy Change",
         "Draft a DNAT rule on Palo Alto (guided parameter intake)",
         "rule",
     ),
     (
-        "BGP & WAN Routing",
-        "Configure eBGP peering with BFD on Palo Alto / Juniper SRX",
+        "BGP & WAN Troubleshooting",
+        "Troubleshoot a BGP session that is down after a WAN failover",
         "route",
     ),
 )
@@ -147,7 +147,28 @@ def artifacts(draft, index):
 
 def render(message, index):
     with st.chat_message(message["role"]):
-        if message.get("content"):
+        if table := message.get("table"):
+            # Only static catalog entries are formatted as Markdown.
+            st.markdown(table)
+            st.text(message["content"].removeprefix(table).strip())
+        elif steps := message.get("playbook"):
+            for error in message.get("errors", []):
+                st.warning(error)
+            for title, lines in steps.items():
+                st.markdown(f"**{title}**")
+                if title.startswith("Step 3"):
+                    for line in lines:
+                        if line.startswith(("tshark ", "python ")):
+                            st.code(line, language="bash")
+                        else:
+                            st.caption(line)
+                elif title.startswith("Step 1"):
+                    # Evidence and user-reported context always render as literal text.
+                    st.text("\n".join(lines))
+                else:
+                    for item in lines:
+                        st.markdown("- " + item)
+        elif message.get("content"):
             st.text(message["content"])
         for source in message.get("files", []):
             st.caption(source)
@@ -156,12 +177,16 @@ def render(message, index):
         for example in message.get("examples", []):
             st.code(example, language="text")
         for url in message.get("references", []):
-            st.markdown(f"[Reference - {url.split('/')[2]}]({url})")
+            if url.startswith("https://"):
+                st.markdown(f"[Reference - {url.split('/')[2]}]({url})")
+            else:
+                st.caption(f"Local reference - {url}")
         if preview := message.get("preview"):
             with st.expander("Scrubbed inputs"):
                 st.json(preview)
         if report := message.get("report"):
-            st.text(report["RCA"]["4 Recovery"])
+            if "playbook" not in message:
+                st.text(report["RCA"]["4 Recovery"])
             with st.expander("DLP preview and evidence"):
                 st.json(report["RCA"]["2 Evidence"])
             with st.expander("ServiceNow and GitOps review"):
