@@ -79,7 +79,7 @@ def record(row, session):
     return result
 
 
-def extract(name, data, session):
+def extract(name, data, session, *, examine=None):
     kind = Path(name).suffix.lower()[1:]
     if kind not in TYPES or not data or len(data) > MAX_BYTES:
         raise ValueError("Select a supported nonempty file up to 8 MiB")
@@ -99,7 +99,11 @@ def extract(name, data, session):
         )
         if not isinstance(rows, list):
             rows = [rows]
+        if examine:
+            examine(text)
         return json.dumps([record(r, session) for r in rows[:100]], ensure_ascii=False)[
             :12000
         ]
+    if examine:
+        examine(text)
     return "\n".join(session.scrub(line) for line in text.splitlines())[:12000]

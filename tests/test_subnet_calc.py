@@ -139,9 +139,7 @@ def test_calculator_ui():
         str(Path(__file__).resolve().parents[1] / "src/netsec_mcp/ui_demo.py"),
         default_timeout=30,
     ).run()
-    next(
-        button for button in ui.sidebar.button if button.label == CALCULATOR
-    ).click().run()
+    ui.chat_input[0].set_value(CALCULATOR).run()
     assert not ui.exception and any("0.0.0.63" in m.value for m in ui.markdown)
     ui.radio[0].set_value("Split").run()
     assert not ui.exception and any("198.51.100.48/28" in m.value for m in ui.markdown)

@@ -34,7 +34,13 @@ Examples use [TShark](https://www.wireshark.org/docs/man-pages/tshark.html) agai
 
 ### Subnet & CIDR Calculator
 
-Open the calculator in the Main Menu for interactive results, or send a planning request in chat.
+The Main Menu has three workflows. The [subnet engineering skill](.agents/skills/subnet-cidr-engineering/SKILL.md) describes the checks that run alongside them.
+
+- **Troubleshoot** compares IPs and prefixes within the same prompt and attachments. The report cites masked address locations. Address math alone cannot establish an enforcement decision. The bounded review examines up to 24 distinct operands and reports at most 12 comparisons per turn.
+- **Design** accepts a parent CIDR and proposes CDE, Transit, App and DB subnets. Without a supplied parent the plan uses a labeled synthetic example. Confirm available capacity and actual zone assignments in IPAM before approval. Explicit planning prefixes are included in change requests.
+- **Configure** adds a CIDR and wildcard summary to completed drafts. Supply an interface CIDR for next-hop or BGP peer checks and a NAT pool CIDR for translated-address checks. Device drafts currently use IPv4.
+
+Type `Subnet & CIDR Calculator` for the interactive card or send a direct planning request.
 
 - `subnet 198.51.100.0/26`
 - `split 203.0.113.0/24 into /26`
@@ -141,7 +147,7 @@ This lab demonstrates engineering controls. It cannot certify compliance. The sp
 
 ## Investigate in VS Code with Codex
 
-Codex chat supplies the reasoning. The repository supplies four [native skills](https://developers.openai.com/codex/skills/) and a local read-only MCP server. Use [ChatGPT sign-in with a plan that includes Codex](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan). Plan limits and workspace permissions apply. No separate OpenAI API key or vendor account is needed for this path.
+Codex chat supplies the reasoning. The repository supplies five [native skills](https://developers.openai.com/codex/skills/) and a local read-only MCP server. Use [ChatGPT sign-in with a plan that includes Codex](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan). Plan limits and workspace permissions apply. No separate OpenAI API key or vendor account is needed for this path.
 
 1. Complete the Python installation above. Open the repository root in VS Code, install the [Codex extension](https://developers.openai.com/codex/ide/) and sign in with ChatGPT. Use a local workspace session.
 2. Review [.codex/config.toml](.codex/config.toml) and the playbooks before trusting the project in Codex. Project configuration requires a trusted project. The checked-in Windows example uses the root as the working directory. On macOS or Linux change the command to `.venv/bin/python`.
@@ -153,6 +159,7 @@ Codex chat supplies the reasoning. The repository supplies four [native skills](
 | [Firewall](.agents/skills/firewall-rca-triage/SKILL.md) | `$firewall-rca-triage Investigate mock case syn. Explain which observation supports asymmetric routing and what could disprove it.` |
 | [HTTP 403](.agents/skills/waf-http403-investigation/SKILL.md) | `$waf-http403-investigation A user gets HTTP 403. Ask for missing context before deciding which logs to compare.` |
 | [SASE](.agents/skills/sase-zerotrust-diagnostics/SKILL.md) | `$sase-zerotrust-diagnostics Trace mock case tls from ZIA through the firewall and capture. Separate observations from hypotheses.` |
+| [Subnet engineering](.agents/skills/subnet-cidr-engineering/SKILL.md) | `$subnet-cidr-engineering Check whether 198.51.100.42 fits inside 198.51.100.0/26.` |
 | [Financial design](.agents/skills/financial-architecture-planner/SKILL.md) | `$financial-architecture-planner Plan a Hybrid settlement gateway with CloudGuard. Include the five-tuples, egress restrictions and rollback checks.` |
 
 For a full demo, try `$waf-http403-investigation Use netsec mock case body for billing-api.example.com. Correlate SASE, firewall, WAF and capture evidence. Draft an INC summary and a review-only fix.`

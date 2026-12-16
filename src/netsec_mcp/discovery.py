@@ -98,8 +98,8 @@ LABELS = {
     "nat_type": "type",
     "source_zone": "src zone|from zone",
     "destination_zone": "dest zone|dst zone|to zone",
-    "source_ip": "original source ip|original source|src ip|source address",
-    "destination_ip": "vip|dest ip|dst ip|original destination ip|destination address",
+    "source_ip": "original source ip|original source|src ip|source address|source cidr|src cidr",
+    "destination_ip": "vip|dest ip|dst ip|original destination ip|destination address|destination cidr|dst cidr",
     "translated_ip": "translation ip|translated address|mapped ip",
     "translated_port": "mapped port",
     "proxy_arp": "proxy arp",
@@ -267,7 +267,10 @@ def collect(task, previous, text, context=()):
 
     def add(key, value):
         try:
-            values[key] = _validate(key, value)
+            if task == "policy" and key == "destination_ip" and "/" in value:
+                values[key] = str(ipaddress.IPv4Network(value))
+            else:
+                values[key] = _validate(key, value)
         except (ValueError, TypeError):
             invalid.append(key)
             values.pop(key, None)

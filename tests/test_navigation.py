@@ -50,16 +50,22 @@ def test_menu_and_quick_launch():
         not ui.sidebar.text_input and not ui.sidebar.multiselect and not ui.sidebar.json
     )
     salt = ui.session_state.guard.salt
+    assert [b.label for b in ui.sidebar.button] == [
+        "+ Main Menu / New Chat",
+        "Troubleshoot",
+        "Design",
+        "Configure",
+    ]
     for label, task in [
-        ("Configure BGP / WAN Routing", "bgp"),
-        ("Draft NAT / Policy Change", "nat"),
-        ("Troubleshoot & Packet RCA", "rca"),
-        ("Hybrid AWS + Azure Design", "design"),
+        ("Design", "design"),
+        ("Troubleshoot", "rca"),
+        ("Configure", None),
     ]:
         next(b for b in ui.sidebar.button if b.label == label).click().run()
         assert not ui.exception
-        assert ui.session_state.messages[-1]["state"]["task"] == task
-        assert len(ui.sidebar.button) == 6
+        assert ui.session_state.messages[-1]["state"].get("task") == task
+    ui.chat_input[0].set_value("Configure BGP").run()
+    assert ui.session_state.messages[-1]["state"]["task"] == "bgp"
     ui.chat_input[0].set_value("go back").run()
     assert not ui.exception and not ui.session_state.messages
     assert ui.session_state.guard.salt != salt

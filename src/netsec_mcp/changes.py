@@ -44,7 +44,8 @@ def prepare_change(
         raise ValueError("An update requires the current inventory revision.")
     if operation == "create" and current_revision:
         raise ValueError("A new device cannot have an existing revision.")
-    expected = design(plan["profile"], plan["clouds"], plan["platforms"])
+    parent = None if plan["ipam"]["example"] else plan["ipam"]["parent_cidr"]
+    expected = design(plan["profile"], plan["clouds"], plan["platforms"], parent)
     if any(plan.get(k) != v for k, v in expected.items()):
         raise ValueError("The design has changed. Regenerate it before review.")
     if location not in plan["placements"] or plan["missing_inspection"]:
@@ -73,6 +74,8 @@ def prepare_change(
         "require_mtls": plan["profile"] in ("settlement", "sase"),
         "design_sha256": fingerprint(expected),
     }
+    if parent is not None:
+        intent["parent_cidr"] = parent
     if review_digest is not None:
         if not re.fullmatch(r"[0-9a-f]{64}", review_digest) or not re.fullmatch(
             r"CHG[0-9]{6,12}", change_id
@@ -95,7 +98,12 @@ def prepare_change(
 def validate_request(request):
     """Rebuild the intent so edited or stale files cannot change the review scope."""
     intent = request["intent"]
-    plan = design(intent["profile"], intent["clouds"], intent["platforms"])
+    plan = design(
+        intent["profile"],
+        intent["clouds"],
+        intent["platforms"],
+        intent.get("parent_cidr"),
+    )
     expected = prepare_change(
         plan,
         review_digest=intent.get("review_sha256"),

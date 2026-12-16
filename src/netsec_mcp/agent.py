@@ -339,8 +339,22 @@ def _steps(text, observed, missing, context=()):
 
 
 def run(case="local", ticket_id=None, live=True, *, prompt="", name="", data=None):
-    result = _run(case, ticket_id, live, prompt=prompt, name=name, data=data)
+    session = Session()
+    ranges = subnet_calc.EvidenceRanges(session)
+    ranges.add("prompt", prompt)
+    result = _run(
+        case,
+        ticket_id,
+        live,
+        prompt=prompt,
+        name=name,
+        data=data,
+        session=session,
+        ranges=ranges,
+    )
     if "RCA" in result:
+        if findings := ranges.findings():
+            result["RCA"]["3 Diagnosis"] += "\n" + "\n".join(findings)
         evidence = result["RCA"]["2 Evidence"]
         text = str(evidence)[:24000]
         steps = _steps(text, result, ["site", "others", "last", "evidence"])
@@ -357,9 +371,24 @@ def _calculator_reply(prompt, previous=None):
             "calculator": True,
         }
     # Planning operands must be parsed before pseudonymization. Never parse uploads.
+    if previous in ("design", "provision") and re.search(
+        r"(?i)\b(?:parent|ipam|allocated)\b", prompt
+    ):
+        return None
     if previous not in (None, "calculator") and not re.match(
         r"(?i)^\s*(?:please\s+)?(?:subnet|cidr|split|subdivide|divide|inspect|check|calculate|compare|overlap|is|does|what|how many)\b",
         prompt,
+    ):
+        return None
+    if (
+        not re.match(
+            r"(?i)^\s*(?:check overlap|split|subnet|inspect|calculate)\b", prompt
+        )
+        and re.search(
+            r"(?i)\b(?:src|dst|denied|blocked|dropped|permitted|configured|vpc|vnet)\b",
+            prompt,
+        )
+        and not re.search(r"(?i)\b(?:overlaps?|within|inside|contains?)\b", prompt)
     ):
         return None
     words = " ".join(word for word in prompt.split() if word.count(":") < 2)
@@ -385,8 +414,8 @@ def _calculator_reply(prompt, previous=None):
     }
 
 
-def _run(case="local", ticket_id=None, live=True, *, prompt="", name="", data=None):
-    token = s.investigation.set(Session())
+def _run(case, ticket_id, live, *, prompt, name, data, session, ranges):
+    token = s.investigation.set(session)
     try:
         if data is not None or prompt or case == "local":
             ref = audit("analyze_evidence", ticket_id)
@@ -396,13 +425,24 @@ def _run(case="local", ticket_id=None, live=True, *, prompt="", name="", data=No
                 )[:4000]
             }
             if data is not None:
-                payload["attachment"] = extract(name, data, s.guard())
+                payload["attachment"] = extract(
+                    name,
+                    data,
+                    s.guard(),
+                    examine=lambda text: ranges.add("attachment", text),
+                )
             if structured := _structured_report(ref, payload):
                 return structured
             if data is None and prompt.strip():
                 if calculation := _calculator_reply(prompt):
                     return calculation
                 task = _route(payload["prompt"], None)
+                if (
+                    task == "knowledge"
+                    and ranges.findings()
+                    and not brain.CONCEPT.search(prompt)
+                ):
+                    task = "rca"
                 if task == "knowledge":
                     return brain.answer(payload["prompt"])
                 if task != "rca":
@@ -572,13 +612,19 @@ def _chat_evidence(payload, ref):
 def _triage(state, evidence, ref):
     state["evidence"] = evidence
     observed = _chat_evidence(evidence, ref)
+    if checks := state.get("cidr_checks"):
+        if not observed:
+            observed = report(
+                "local", ref, dict(evidence), NO_DATA, REQUEST, False, "unknown"
+            )
+        observed["RCA"]["3 Diagnosis"] += "\n" + "\n".join(checks)
     slots = state["params"]
     lines = []
     text = "\n".join(evidence.values())[:24000]
     missing = state["missing"]
-    if observed:
+    if observed and NO_DATA not in observed["RCA"]["3 Diagnosis"]:
         state["missing"] = []
-    elif not state.get("guide"):
+    elif not observed and not state.get("guide"):
         lines.append(NO_DATA + ".")
     if "others" in slots:
         if re.search(
@@ -629,7 +675,11 @@ def _draft(task, params, ticket_id):
             "corporate",
         )
         plan = s.design_security_architecture(
-            profile, params["cloud"], params["vendor"], ticket_id
+            profile,
+            params["cloud"],
+            params["vendor"],
+            ticket_id,
+            params.get("parent_cidr"),
         )
         intake = design_intake(
             plan,
@@ -648,7 +698,49 @@ def _draft(task, params, ticket_id):
         intro += (
             " Confirm the routing context, probe and failover behavior on both paths."
         )
-    return {"content": intro, "draft": package, "plan": plan, "intake": intake}
+    reply = {"draft": package, "plan": plan, "intake": intake}
+    if plan:
+        ipam = plan["ipam"]
+        package["ipam"] = ipam
+        heading = "Zone Segmentation & WAN IPAM"
+        if ipam["example"]:
+            heading += " (synthetic example; supply a parent CIDR to replace it)"
+        rows = ipam["zones"]
+        table = subnet_calc.markdown_table(
+            ("Zone", "Subnet", "Standard usable", "AWS/Azure usable", "Reserved"),
+            [
+                (
+                    r["zone"],
+                    r["cidr"],
+                    r["usable_range"],
+                    r["cloud_usable_range"],
+                    r["cloud_reserved"],
+                )
+                for r in rows
+            ],
+        )
+        reply["engineering"] = {
+            "title": heading,
+            "markdown": table,
+            "checks": [subnet_calc.CLOUD_NOTE],
+        }
+    elif summary := subnet_calc.validation_summary(params):
+        package["cidr_validation"] = summary
+        reply["engineering"] = {
+            "title": "CIDR & Wildcard Validation Summary",
+            **summary,
+        }
+    if section := reply.get("engineering"):
+        intro += (
+            "\n\n"
+            + section["title"]
+            + "\n"
+            + section["markdown"]
+            + "\n"
+            + "\n".join(section["checks"])
+        )
+    reply["content"] = intro
+    return reply
 
 
 def _design_followup(messages, text, ticket_id):
@@ -777,16 +869,23 @@ def chat_turn(
     if prior.get("ticket", ref) != ref:
         prior = {}
     clean = "\n".join(guard.scrub(line) for line in prompt.splitlines())[:12000]
+    ranges = subnet_calc.EvidenceRanges(guard)
     safe_files = {}
     errors = []
     if len(files) > 8 or sum(len(data) for _, data in files) > MAX_BYTES * 2:
         raise ValueError("Use up to eight attachments and 16 MiB total.")
     index = len(messages) // 2 + 1
+    ranges.add(f"turn {index} prompt", prompt)
     for i, (name, data) in enumerate(files, 1):
         kind = Path(name).suffix.lower()
         source = f"turn {index} file {i}{kind if kind[1:] in TYPES else ''}"
         try:
-            safe_files[source] = extract(name, data, guard)
+            safe_files[source] = extract(
+                name,
+                data,
+                guard,
+                examine=lambda text, source=source: ranges.add(source, text),
+            )
         except (
             ValueError,
             TypeError,
@@ -802,6 +901,14 @@ def chat_turn(
     if not files and clean.lower().startswith(("check flow ", "prepare request")):
         reply = _design_followup(messages, clean, ticket_id)
         reply.update(role="assistant", state=prior)
+        messages.extend([user, reply])
+        return reply
+    if not files and clean.strip().casefold() == "configure":
+        reply = {
+            "role": "assistant",
+            "content": "Which change should we draft? Choose BGP, a static route, PBR, NAT, a firewall policy or a new device. Include the platform and any known CIDRs.",
+            "state": {},
+        }
         messages.extend([user, reply])
         return reply
     previous = prior.get("task")
@@ -828,6 +935,8 @@ def chat_turn(
             and not re.search("rule_id|session_end_reason", clean, re.IGNORECASE)
         )
     ):
+        task = "rca"
+    if task == "knowledge" and ranges.findings() and not brain.CONCEPT.search(clean):
         task = "rca"
     if task == "knowledge":
         reply = dict(brain.answer(clean), role="assistant", state=prior)
@@ -861,7 +970,12 @@ def chat_turn(
     ):
         prior = {}
     # Only the typed configuration request supplies CLI parameters. File text is never parsed as instructions.
-    answers = clean if task in ("rca", "design", "provision") else prompt
+    if task == "rca":
+        answers, extra = clean, {}
+    else:
+        answers, extra = subnet_calc.planning_inputs(task, prompt)
+        if task in {"design", "provision"}:
+            answers = guard.scrub(answers)
     pending = prior.get("missing", [])
     if pending and task != "rca":
         numbered = re.findall(r"(?m)^\s*(\d+)[.)]\s*(.+)$", answers)
@@ -870,6 +984,7 @@ def chat_turn(
                 f"{pending[int(n) - 1]}: {answer}" for n, answer in numbered
             )
     params, missing, invalid = collect(task, prior.get("params", {}), answers, context)
+    params.update(extra)
     state = {"task": task, "params": params, "missing": missing, "ticket": ref}
     if task == "rca":
         evidence = {
@@ -878,6 +993,7 @@ def chat_turn(
             **safe_files,
         }
         state["guide"] = guide
+        state["cidr_checks"] = (prior.get("cidr_checks", []) + ranges.findings())[-26:]
         reply = _triage(state, evidence, ref)
     elif missing:
         opening = "I need these details before I can draft the change."

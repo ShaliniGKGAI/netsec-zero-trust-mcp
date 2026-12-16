@@ -2,6 +2,7 @@
 
 import ipaddress
 import re
+from itertools import combinations
 
 MAX_SUBNETS = 256
 CALCULATOR = "Subnet & CIDR Calculator"
@@ -20,7 +21,7 @@ def _network(value):
         ) from None
 
 
-def _table(headers, rows):
+def markdown_table(headers, rows):
     def line(row):
         return "| " + " | ".join(str(cell) for cell in row) + " |"
 
@@ -73,7 +74,9 @@ def inspect_cidr(cidr: str) -> dict:
     ]
     if not ipv4:
         rows.insert(2, ("Last address", result["last_address"]))
-    result["markdown"] = _table(("IPv" + str(network.version), str(network)), rows)
+    result["markdown"] = markdown_table(
+        ("IPv" + str(network.version), str(network)), rows
+    )
     result["note"] = CLOUD_NOTE
     return result
 
@@ -103,7 +106,7 @@ def split_cidr(cidr: str, new_prefix: int) -> dict:
         "new_prefix": new_prefix,
         "subnet_count": count,
         "subnets": subnets,
-        "markdown": _table(
+        "markdown": markdown_table(
             (
                 "Zone #",
                 "Subnet",
@@ -144,7 +147,7 @@ def check_cidr_overlap(cidr: str, compare_cidr: str) -> dict:
         "contains": contains,
         "contained_by": inside,
         "relationship": relation,
-        "markdown": _table(("Check", "Result"), rows),
+        "markdown": markdown_table(("Check", "Result"), rows),
         "note": "Address coverage only. Rule order, actions and BGP prefix-length conditions require separate review.",
     }
 
@@ -205,3 +208,185 @@ def parse_request(text, *, active=False):
     if len(operands) != 1:
         raise ValueError("Supply a single CIDR to inspect.")
     return operands[0], 0, ""
+
+
+# Extract address literals only. Never interpret a log as a calculator command.
+_LITERAL = re.compile(
+    r"(?<![\w.:])(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}|[a-fA-F0-9:]{2,39})(?:/\d{1,3})?(?![\w:/]|\.\d)"
+)
+
+
+class EvidenceRanges:
+    """Ephemeral within one turn. Persist only bounded, pseudonymized comparisons."""
+
+    def __init__(self, guard):
+        self.guard = guard
+        self.items = {}
+
+    def add(self, source, text):
+        if len(self.items) >= 24:
+            return
+        for line_no, line in enumerate(text[:12000].splitlines(), 1):
+            for match in _LITERAL.finditer(line):
+                raw = match[0]
+                if "." not in raw and raw.count(":") < 2:
+                    continue
+                try:
+                    net = _network(raw)
+                except ValueError:
+                    continue
+                masked = self.guard.scrub(raw)
+                location = (
+                    f"{source} line {line_no}, column {match.start() + 1} {masked}"
+                )
+                self.items.setdefault((str(net), "/" in raw), location)
+                if len(self.items) >= 24:
+                    return
+
+    def findings(self):
+        rows = []
+        for ((a, a_prefix), src), ((b, b_prefix), dst) in combinations(
+            self.items.items(), 2
+        ):
+            if not (a_prefix or b_prefix):
+                continue
+            check = check_cidr_overlap(a, b)
+            if not check["overlaps"]:
+                result = "CIDR mismatch (no overlap)"
+            elif a_prefix and b_prefix:
+                result = "CIDR overlap"
+            else:
+                result = "IP inside CIDR"
+            rows.append(
+                f"[VERIFIED EVIDENCE] {result}: A [{src}], B [{dst}]. {check['relationship']}."
+            )
+            if len(rows) == 12:
+                break
+        if rows:
+            rows.append(
+                "Address math only. Confirm object direction, VRF, NAT stage and prefix-length rules before attributing a failure."
+            )
+        return rows
+
+
+def validation_summary(params):
+    """Use explicitly identified fields rather than guessing a connected network."""
+    fields = {}
+    for key in (
+        "destination_cidr",
+        "interface_cidr",
+        "source_ip",
+        "destination_ip",
+        "nat_pool",
+        "translated_ip",
+        "peer_ip",
+        "next_hop",
+        "advertised",
+        "accepted",
+    ):
+        value = params.get(key)
+        if isinstance(value, list):
+            for i, network in enumerate(value, 1):
+                fields[f"{key} {i}"] = network
+        elif value and key not in {"advertised", "accepted"}:
+            fields[key] = value
+    if not any("/" in v for v in fields.values()):
+        return None
+    rows = []
+    for label, network in fields.items():
+        if "/" in network:
+            data = inspect_cidr(network)
+            rows.append(
+                [
+                    label,
+                    data["cidr"],
+                    data["network_address"],
+                    data["subnet_mask"],
+                    data["wildcard_mask"],
+                    data["usable_range"],
+                ]
+            )
+    checks = []
+    for (name, a), (other, b) in combinations(fields.items(), 2):
+        if "/" not in a and "/" not in b:
+            continue
+        check = check_cidr_overlap(a, b)
+        checks.append(f"{name} vs {other}: {check['relationship']}")
+    for key, container in (
+        ("next_hop", "interface_cidr"),
+        ("peer_ip", "interface_cidr"),
+        ("translated_ip", "nat_pool"),
+    ):
+        if key not in fields:
+            continue
+        if container not in fields:
+            checks.append(
+                f"{key} containment unverified. Supply {container} to check it."
+            )
+            continue
+        network = _network(fields[container])
+        host = ipaddress.ip_address(fields[key])
+        valid = host in network and (
+            network.num_addresses <= 2
+            or host not in (network.network_address, network.broadcast_address)
+        )
+        checks.append(
+            f"{key} in {container}: "
+            + (
+                "usable"
+                if valid
+                else "mismatch or reserved endpoint. Review before approval."
+            )
+        )
+    if not checks:
+        checks.append("Supply another network or endpoint to check overlap.")
+    checks.insert(
+        0,
+        "Overlap checks compare address sets only. Verify rule order, VRF and prefix-length conditions separately.",
+    )
+    table = markdown_table(
+        (
+            "Input",
+            "CIDR",
+            "Network address",
+            "Mask",
+            "ACL wildcard",
+            "Standard usable range",
+        ),
+        rows,
+    )
+    return {"markdown": table, "checks": checks}
+
+
+def planning_inputs(task, text):
+    """Separate optional planning prefixes from the vendor's required fields."""
+    design = task in {"design", "provision"}
+    labels = (
+        r"(?:allocated |parent |ipam )?(?:cidr|ipam block|parent block|ipam)|parent"
+        if design
+        else r"(?:egress |connected |interface |link )(?:subnet|cidr)|nat pool(?: cidr)?"
+    )
+    extra = {}
+
+    def capture(match):
+        label = match[1].lower()
+        key = (
+            "parent_cidr"
+            if design
+            else ("nat_pool" if label.startswith("nat") else "interface_cidr")
+        )
+        network = _network(match[2])
+        if not design and network.version != 4:
+            raise ValueError("Device drafts currently require IPv4 planning inputs.")
+        extra[key] = str(network)
+        return ";"
+
+    remaining = re.sub(
+        r"(?i)\b(" + labels + r")\s*[:=]?\s*([a-f0-9.:]+/\d+)\b", capture, text
+    )
+    if design and not extra:
+        match = next((m for m in _LITERAL.finditer(text) if "/" in m[0]), None)
+        if match:
+            extra["parent_cidr"] = str(_network(match[0]))
+            remaining = text[: match.start()] + ";" + text[match.end() :]
+    return remaining, extra

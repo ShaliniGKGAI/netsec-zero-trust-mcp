@@ -1,6 +1,9 @@
 """Proposal-only network design and deterministic segment review."""
 
 import json
+from ipaddress import ip_network
+
+from .subnet_calc import inspect_cidr, split_cidr
 
 DC = "On-Premises Corporate DC"
 CLOUDS = ["AWS", "Azure", DC, "GCP"]
@@ -150,7 +153,32 @@ def _routing(clouds):
     return notes
 
 
-def design(profile="corporate", cloud="Hybrid", vendor=None):
+def zone_ipam(parent_cidr=None):
+    """Propose four equally sized allocations with space for cloud reservations."""
+    parent = ip_network(
+        inspect_cidr(parent_cidr if parent_cidr is not None else "192.0.2.0/24")["cidr"]
+    )
+    if parent.num_addresses < 32:
+        raise ValueError(
+            "Allocate at least 32 addresses for four zones and cloud reservations."
+        )
+    split = split_cidr(str(parent), parent.prefixlen + 2)
+    zones = []
+    for label, row in zip(
+        ("CDE", "Transit", "App", "DB"), split["subnets"], strict=True
+    ):
+        net = ip_network(row["cidr"])
+        zones.append(
+            {
+                "zone": label,
+                **row,
+                "cloud_reserved": f"{net.network_address} - {net.network_address + 3}, {net.broadcast_address}",
+            }
+        )
+    return {"parent_cidr": str(parent), "example": parent_cidr is None, "zones": zones}
+
+
+def design(profile="corporate", cloud="Hybrid", vendor=None, parent_cidr=None):
     if profile not in PROFILES:
         raise ValueError("Unknown pattern")
     clouds = _selection(CLOUDS[:3] if cloud == "Hybrid" else cloud, CLOUDS)
@@ -158,11 +186,18 @@ def design(profile="corporate", cloud="Hybrid", vendor=None):
     selected = _selection(CLI[:2] if vendor is None else vendor, [*CLI, *names])
     platforms = list(dict.fromkeys(names.get(p, p) for p in selected))
     label, src, app, dst, port = PROFILES[profile]
-    addresses = {src: "198.51.100.4", app: "203.0.113.10", dst: "203.0.113.20"}
-    addresses.setdefault("Corporate Users", "192.0.2.10")
-    addresses.setdefault(
-        "PCI-DB", "203.0.113.20" if dst == "PCI-DB" else "203.0.113.30"
-    )
+    ipam = zone_ipam(parent_cidr)
+    hosts = {
+        row["zone"]: str(ip_network(row["cidr"]).network_address + 4)
+        for row in ipam["zones"]
+    }
+    addresses = {
+        src: hosts["Transit"],
+        app: hosts["CDE" if profile == "cde" else "App"],
+        dst: hosts["DB"],
+    }
+    addresses.setdefault("Corporate Users", hosts["Transit"])
+    addresses.setdefault("PCI-DB", hosts["DB"])
     rows = [
         {
             "source": a,
@@ -191,11 +226,12 @@ def design(profile="corporate", cloud="Hybrid", vendor=None):
         )
     topology, missing, placements = _topology(clouds, platforms, profile)
     baseline = {}
-    if "PAN-OS" in platforms:
+    ipv4 = ":" not in addresses[app]
+    if ipv4 and "PAN-OS" in platforms:
         baseline["PAN-OS 11.1 configuration mode"] = (
             f"set address review-app ip-netmask {addresses[app]}/32"
         )
-    if {"Gaia", "CloudGuard"}.intersection(platforms):
+    if ipv4 and {"Gaia", "CloudGuard"}.intersection(platforms):
         baseline["Check Point Management API (R81.20)"] = (
             f"mgmt_cli add host name review-app ip-address {addresses[app]}"
         )
@@ -224,6 +260,7 @@ def design(profile="corporate", cloud="Hybrid", vendor=None):
     )
     return {
         "standard": label,
+        "ipam": ipam,
         "profile": profile,
         "clouds": clouds,
         "platforms": platforms,
@@ -325,7 +362,7 @@ def validate_architecture_plan(
         )
     if "FortiGate" in platforms:
         commands["FortiOS 7.4.8"] = "get router info routing-table all"
-    if "SRX" in platforms:
+    if "SRX" in platforms and ":" not in dst:
         commands["Junos route lookup"] = f"show route exact {dst}/32"
     status = "FAIL" if reasons else "PASS"
     if not reasons:

@@ -147,10 +147,11 @@ def design_security_architecture(
     cloud: str | list[str] = "AWS",
     vendor: str | list[str] = "PAN-OS",
     ticket_id: str | None = None,
+    parent_cidr: str | None = None,
 ) -> dict[str, Any]:
     """Review corporate, cde, settlement or sase. Supply a cloud and vendor or lists of each."""
     audit("design_security_architecture", ticket_id)
-    plan = design(profile, cloud, vendor)
+    plan = design(profile, cloud, vendor, parent_cidr)
     plan["scope"] = {
         "type": "Illustrative proposal",
         "profile": profile,

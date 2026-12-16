@@ -210,6 +210,8 @@ def native(task, p, name):
             )
         if task in {"policy", "nat"}:
             addr = p["translated_ip"] if task == "nat" else p["destination_ip"]
+            if "/" in addr:
+                return "", ""
             return f"mgmt_cli add host name {name} ip-address {addr}", REFERENCES[
                 "Check Point Management API"
             ]

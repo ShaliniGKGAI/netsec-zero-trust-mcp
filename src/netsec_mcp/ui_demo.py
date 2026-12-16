@@ -195,7 +195,13 @@ def calculator_card():
 
 def render(message, index):
     with st.chat_message(message["role"]):
-        if table := message.get("table"):
+        if section := message.get("engineering"):
+            st.text(message["content"].split("\n\n", 1)[0])
+            st.subheader(section["title"])
+            st.markdown(section["markdown"])
+            for line in section["checks"]:
+                st.caption(line)
+        elif table := message.get("table"):
             # Tables contain static catalog entries or canonical ipaddress values.
             st.markdown(table)
             st.text(message["content"].removeprefix(table).strip())
@@ -271,11 +277,9 @@ def render(message, index):
 
 
 LAUNCHERS = {
-    subnet_calc.CALCULATOR: subnet_calc.CALCULATOR,
-    "Troubleshoot & Packet RCA": "Troubleshoot a network issue and review packet evidence",
-    "Hybrid AWS + Azure Design": STARTERS[1][1],
-    "Draft NAT / Policy Change": "Draft a NAT rule",
-    "Configure BGP / WAN Routing": "Configure BGP peering",
+    "Troubleshoot": "Troubleshoot a network issue and review packet evidence",
+    "Design": STARTERS[1][1],
+    "Configure": "Configure",
 }
 
 
