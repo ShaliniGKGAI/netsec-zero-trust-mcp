@@ -9,6 +9,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
+from . import subnet_calc
 from .architect import design
 from .grc_guard import Session, audit
 from .ingest import MAX_BYTES, extract
@@ -60,6 +61,15 @@ def _format_grc_response(sliced, *, source="telemetry", case=None):
 READ_ONLY = ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, openWorldHint=False
 )
+
+
+@mcp.tool(annotations=READ_ONLY)
+def calculate_subnet(
+    cidr: str, new_prefix: int = 0, compare_cidr: str = ""
+) -> dict[str, Any]:
+    """Inspect a planning CIDR, split to a longer prefix, or compare an IP/CIDR. Returns literal planning addresses."""
+    audit("calculate_subnet", None)
+    return subnet_calc.calculate(cidr, new_prefix, compare_cidr)
 
 
 @mcp.tool(annotations=READ_ONLY)

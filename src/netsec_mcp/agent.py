@@ -10,6 +10,7 @@ from PIL.Image import DecompressionBombError
 
 from . import knowledge_brain as brain
 from . import server as s
+from . import subnet_calc
 from . import troubleshooting_playbooks as playbooks
 from .architect import CLI, PROFILES, design_intake
 from .discovery import QUESTIONS, collect, intent
@@ -349,6 +350,41 @@ def run(case="local", ticket_id=None, live=True, *, prompt="", name="", data=Non
     return result
 
 
+def _calculator_reply(prompt, previous=None):
+    if prompt.strip().casefold() == subnet_calc.CALCULATOR.casefold():
+        return {
+            "content": "Inspect a CIDR, split a network or compare two address ranges. You can also type a CIDR below.",
+            "calculator": True,
+        }
+    # Planning operands must be parsed before pseudonymization. Never parse uploads.
+    if previous not in (None, "calculator") and not re.match(
+        r"(?i)^\s*(?:please\s+)?(?:subnet|cidr|split|subdivide|divide|inspect|check|calculate|compare|overlap|is|does|what|how many)\b",
+        prompt,
+    ):
+        return None
+    words = " ".join(word for word in prompt.split() if word.count(":") < 2)
+    if brain.FAULT.search(words) or brain.TROUBLESHOOT.search(words):
+        return None
+    if re.search(
+        r"(?i)\b(?:configure|draft|design|provision|add|create|modify|update|advertise|allow|deny|vrf|next[ -]hop|egress interface|destination cidr|static route|pbr)\b",
+        words,
+    ):
+        return None
+    try:
+        args = subnet_calc.parse_request(prompt, active=previous == "calculator")
+        if not args:
+            return None
+        result = s.calculate_subnet(*args)
+    except ValueError as exc:
+        return {"content": str(exc)}
+    table = result["markdown"]
+    return {
+        "content": table + "\n\n" + result["note"],
+        "table": table,
+        "calculation": result,
+    }
+
+
 def _run(case="local", ticket_id=None, live=True, *, prompt="", name="", data=None):
     token = s.investigation.set(Session())
     try:
@@ -364,6 +400,8 @@ def _run(case="local", ticket_id=None, live=True, *, prompt="", name="", data=No
             if structured := _structured_report(ref, payload):
                 return structured
             if data is None and prompt.strip():
+                if calculation := _calculator_reply(prompt):
+                    return calculation
                 task = _route(payload["prompt"], None)
                 if task == "knowledge":
                     return brain.answer(payload["prompt"])
@@ -768,7 +806,20 @@ def chat_turn(
         return reply
     previous = prior.get("task")
     has_logs = any(_events("prompt", clean))
-    task = _route(clean, previous)
+    if (
+        not files
+        and not has_logs
+        and (calculation := _calculator_reply(prompt, previous))
+    ):
+        state = (
+            prior
+            if previous and not calculation.get("calculator")
+            else {"task": "calculator", "ticket": ref}
+        )
+        calculation.update(role="assistant", state=state)
+        messages.extend([user, calculation])
+        return calculation
+    task = _route(clean, None if previous == "calculator" else previous)
     if files or (
         has_logs
         and not (

@@ -32,6 +32,19 @@ Ask 'How to troubleshoot IKEv2' for a [four-step runbook](src/netsec_mcp/trouble
 
 Examples use [TShark](https://www.wireshark.org/docs/man-pages/tshark.html) against an existing authorized capture named capture.pcapng. Install it separately only to run those commands. The app never executes them. Offline packet summaries cannot prove correlation with a specific encrypted request. Local audit checks read the configured JSONL chain. Keep all examples synthetic and independent of employer systems.
 
+### Subnet & CIDR Calculator
+
+Open the calculator in the Main Menu for interactive results, or send a planning request in chat.
+
+- `subnet 198.51.100.0/26`
+- `split 203.0.113.0/24 into /26`
+- `check overlap 198.51.100.0/25 and 198.51.100.64/26`
+- `subnet 2001:db8::/64`
+
+Host bits normalize to the containing network. A bare comparison address is a /32 or /128. Standard host ranges follow [Python ipaddress](https://docs.python.org/3/library/ipaddress.html), including point-to-point prefixes. IPv6 has no broadcast. The [AWS](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html) and [Azure](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq) planning column subtracts the first four and final addresses from each subnet. Check provider prefix and service requirements separately. Splits are limited to 256 rows. Containment describes address coverage only.
+
+The read-only calculator returns literal network values to the caller. Use synthetic examples. The audit records tool metadata only. Uploaded logs stay on the redacted investigation path.
+
 ### Device provisioning and updates
 
 Describe the target and desired change. The offline parser recognizes English keywords and labeled IPv4 parameters. Drafts retain supplied network values locally. Use synthetic inputs. Review native snippets against the target release and supply missing bindings such as device-specific filters and object names. Unsupported combinations show verification checks only. Rehearse rollback before approval.
@@ -98,8 +111,9 @@ The Python agent calls the same tool functions registered with FastMCP. TELEMETR
 | query_waf_events | Case → AWS WAF, Cloudflare or CloudGuard AppSec evidence |
 | inspect_pcap_anomalies | Case or local sample basename → observations or TCP flag counts |
 | design_security_architecture | corporate, cde, settlement or sase with one or more clouds and platforms → plan |
+| calculate_subnet | cidr, optional new_prefix or compare_cidr |
 
-All five accept optional `ticket_id`. [Mappings](src/netsec_mcp/normalizer.py) cover structured PAN-OS, Gaia, CloudGuard, FortiGate, SRX RT_FLOW, FTD/ASA, AWS Network Firewall, Azure Firewall, SonicWall, Sophos XGS and WatchGuard exports. See [synthetic fixtures](data/sample_telemetry.json). JSON and CSV records with a vendor field can include native fields directly or under a JSON fields object. Free-form log interpretation uses keyword heuristics.
+The five investigation and design tools accept optional `ticket_id`. [Mappings](src/netsec_mcp/normalizer.py) cover structured PAN-OS, Gaia, CloudGuard, FortiGate, SRX RT_FLOW, FTD/ASA, AWS Network Firewall, Azure Firewall, SonicWall, Sophos XGS and WatchGuard exports. See [synthetic fixtures](data/sample_telemetry.json). JSON and CSV records with a vendor field can include native fields directly or under a JSON fields object. Free-form log interpretation uses keyword heuristics.
 
 ### Evidence contract
 
@@ -131,7 +145,7 @@ Codex chat supplies the reasoning. The repository supplies four [native skills](
 
 1. Complete the Python installation above. Open the repository root in VS Code, install the [Codex extension](https://developers.openai.com/codex/ide/) and sign in with ChatGPT. Use a local workspace session.
 2. Review [.codex/config.toml](.codex/config.toml) and the playbooks before trusting the project in Codex. Project configuration requires a trusted project. The checked-in Windows example uses the root as the working directory. On macOS or Linux change the command to `.venv/bin/python`.
-3. Reload the extension and open a new chat. Type `$` to select a skill. Ask Codex to list the five tools on `netsec`. If the CLI is installed, run `codex mcp get netsec` at the root to check configuration. Listing the registration alone does not confirm server startup.
+3. Reload the extension and open a new chat. Type `$` to select a skill. Ask Codex to list the six tools on `netsec`. If the CLI is installed, run `codex mcp get netsec` at the root to check configuration. Listing the registration alone does not confirm server startup.
 4. Try the examples below. Ask for a four-part RCA with supporting evidence and a proposed change for review. For an unspecified incident, answer the missing triage questions first.
 
 | Playbook | Paste into Codex chat |

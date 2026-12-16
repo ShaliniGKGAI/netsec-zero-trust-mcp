@@ -105,13 +105,14 @@ def test_vendor_ingest():
 
 def test_tools():
     tools = asyncio.run(server.mcp.list_tools())
-    assert len(tools) == 5 and all(t.annotations.readOnlyHint for t in tools)
+    assert len(tools) == 6 and all(t.annotations.readOnlyHint for t in tools)
     assert {t.name for t in tools} == {
         "query_firewall_logs",
         "query_zscaler_logs",
         "query_waf_events",
         "inspect_pcap_anomalies",
         "design_security_architecture",
+        "calculate_subnet",
     }
 
 

@@ -59,7 +59,7 @@ def test_menu_and_quick_launch():
         next(b for b in ui.sidebar.button if b.label == label).click().run()
         assert not ui.exception
         assert ui.session_state.messages[-1]["state"]["task"] == task
-        assert len(ui.sidebar.button) == 5
+        assert len(ui.sidebar.button) == 6
     ui.chat_input[0].set_value("go back").run()
     assert not ui.exception and not ui.session_state.messages
     assert ui.session_state.guard.salt != salt

@@ -4,7 +4,7 @@ import json
 
 import streamlit as st
 
-from netsec_mcp import agent, grc_guard
+from netsec_mcp import agent, grc_guard, server, subnet_calc
 from netsec_mcp import ui_graphics as graphics
 from netsec_mcp.ingest import TYPES
 
@@ -158,10 +158,45 @@ def artifacts(draft, index):
     )
 
 
+@st.fragment
+def calculator_card():
+    with st.container(border=True):
+        st.subheader(subnet_calc.CALCULATOR)
+        st.caption(
+            "Planning addresses appear literally in results. Use synthetic examples."
+        )
+        mode = st.radio("Operation", ["Inspect", "Split", "Overlap"], horizontal=True)
+        cidr = st.text_input("IPv4 or IPv6 CIDR", value="198.51.100.0/26")
+        prefix = 0
+        other = ""
+        if mode == "Split":
+            prefix = st.number_input(
+                "Target prefix length",
+                min_value=1,
+                max_value=128,
+                value=68 if ":" in cidr else 28,
+            )
+        elif mode == "Overlap":
+            other = st.text_input(
+                "Compare IP or CIDR",
+                value="2001:db8::1" if ":" in cidr else "198.51.100.10",
+            )
+            if not other.strip():
+                st.info("Enter the second IP or network.")
+                return
+        try:
+            result = server.calculate_subnet(cidr, prefix, other)
+        except (ValueError, OSError) as exc:
+            st.error(str(exc))
+            return
+        st.markdown(result["markdown"])
+        st.caption(result["note"])
+
+
 def render(message, index):
     with st.chat_message(message["role"]):
         if table := message.get("table"):
-            # Only static catalog entries are formatted as Markdown.
+            # Tables contain static catalog entries or canonical ipaddress values.
             st.markdown(table)
             st.text(message["content"].removeprefix(table).strip())
         elif steps := message.get("playbook"):
@@ -183,6 +218,8 @@ def render(message, index):
                         st.markdown("- " + item)
         elif message.get("content"):
             st.text(message["content"])
+        if message.get("calculator") and index == len(st.session_state.messages) - 1:
+            calculator_card()
         if message.get("ticket"):
             st.caption(message["ticket"])
         for source in message.get("files", []):
@@ -234,6 +271,7 @@ def render(message, index):
 
 
 LAUNCHERS = {
+    subnet_calc.CALCULATOR: subnet_calc.CALCULATOR,
     "Troubleshoot & Packet RCA": "Troubleshoot a network issue and review packet evidence",
     "Hybrid AWS + Azure Design": STARTERS[1][1],
     "Draft NAT / Policy Change": "Draft a NAT rule",
