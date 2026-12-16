@@ -17,12 +17,12 @@ python -m streamlit run src/netsec_mcp/ui_demo.py
 
 On macOS or Linux use `source .venv/bin/activate`. On minimal Linux systems install the OpenCV runtime libraries listed in the Dockerfile.
 
-Open http://localhost:8501. Chat runs offline without an API key. Set an optional ticket and platform in the sidebar or try a synthetic sample.
+Open http://localhost:8501. Chat runs offline without an API key. Choose a workflow in the Main Menu or try a welcome card. Name the platform in your request. An optional prefix such as `ticket=CHG0001234` attaches a ticket to the workflow.
 
 1. Ask `who are you` for copyable prompts or `Compare ZPA and ZIA` for an offline explanation with references.
 2. Choose **Troubleshoot a 403** to see cited evidence, redaction and the audit trail. Attach multiple logs, captures or screenshots directly in chat.
 3. Choose **Design a hybrid network** to review the topology, responsibilities and policy matrix. Try `Check flow Corporate Users to PCI-DB port 5432, symmetric yes`.
-4. Ask `Configure FortiGate BGP`. Answer in numbered lines or with labeled phrases such as `local ASN 64512; peer ASN 64513`. Ask for an explanation mid-task, then continue. **Clear chat** resets conversation memory and the masking session. The audit chain persists.
+4. Ask `Configure FortiGate BGP`. Answer in numbered lines or with labeled phrases such as `local ASN 64512; peer ASN 64513`. Ask for an explanation mid-task, then continue. **+ Main Menu / New Chat** or typing **go back**, **back**, **cancel**, **menu**, **reset** or **start over** resets conversation memory and the masking session. The audit chain persists.
 
 ### Offline engineering workflows
 
@@ -36,7 +36,7 @@ Examples use [TShark](https://www.wireshark.org/docs/man-pages/tshark.html) agai
 
 Describe the target and desired change. The offline parser recognizes English keywords and labeled IPv4 parameters. Drafts retain supplied network values locally. Use synthetic inputs. Review native snippets against the target release and supply missing bindings such as device-specific filters and object names. Unsupported combinations show verification checks only. Rehearse rollback before approval.
 
-After a design, set the sidebar CHG and send `prepare request device=edge location=AWS rollback=rb1` with your actual inventory details. For updates append `revision=current-revision` with the actual inventory revision. Download the PR draft and device request together. The request binds the draft fingerprint. Reviewers must compare that fingerprint, verify the actual plan, confirm the ServiceNow approval and authorize the execution window. A ticket number does not establish approval. A standalone Zscaler draft requires a separate approved integration.
+After a design, send `ticket=CHG0001234 prepare request device=edge location=AWS rollback=rb1` with your actual inventory details. For updates append `revision=current-revision` with the actual inventory revision. Download the PR draft and device request together. The request binds the draft fingerprint. Reviewers must compare that fingerprint, verify the actual plan, confirm the ServiceNow approval and authorize the execution window. A ticket number does not establish approval. A standalone Zscaler draft requires a separate approved integration.
 
 The Terraform output and local Ansible assertions carry reviewed fields from the request. Native verification commands are read-only. Linked Palo Alto and Check Point provisioning drafts also include example address configuration commands. Confirm the actual release and replace documentation addresses before use. No commands execute in the browser.
 

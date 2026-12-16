@@ -167,10 +167,9 @@ def test_request_ui(tmp_path, monkeypatch):
         str(Path(__file__).resolve().parents[1] / "src/netsec_mcp/ui_demo.py"),
         default_timeout=30,
     ).run()
-    ui.text_input[0].set_value("CHG0001234").run()
     next(b for b in ui.button if b.label == "Design a hybrid network").click().run()
     ui.chat_input[0].set_value(
-        "Prepare request device=edge location=AWS rollback=rb1"
+        "ticket=CHG0001234 Prepare request device=edge location=AWS rollback=rb1"
     ).run()
     assert not ui.exception and len(ui.get("download_button")) == 2
     assert "Pending peer review" in ui.text[-1].value

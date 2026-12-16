@@ -654,7 +654,7 @@ def _design_followup(messages, text, ticket_id):
         or not {"device", "location", "rollback"} <= args.keys()
     ):
         return {
-            "content": "Set the sidebar CHG ID and specify device=alias location=AWS rollback=reference. Include revision=current for an update."
+            "content": "Use ticket=CHG0001234 prepare request device=alias location=AWS rollback=reference with your own change ID. Include revision=current for an update."
         }
     update = "revision" in args
     request = prepare_change(
@@ -704,6 +704,9 @@ def _route(text, previous):
     return intent(text, previous) or "knowledge"
 
 
+MENU_COMMANDS = {"go back", "back", "cancel", "menu", "reset", "start over"}
+
+
 def chat_turn(
     messages,
     prompt="",
@@ -715,9 +718,24 @@ def chat_turn(
     new=False,
 ):
     """Append a user/assistant pair. State belongs to the caller, never a process global."""
+    if not files and " ".join(prompt.casefold().split()) in MENU_COMMANDS:
+        messages.clear()
+        return {
+            "role": "assistant",
+            "content": "Main Menu",
+            "state": {},
+            "navigation": "menu",
+        }
     guard = session or Session()
-    ref = audit("chat_turn", ticket_id)
     prior = {} if new or not messages else messages[-1].get("state", {})
+    # Only an explicit chat prefix can set metadata. Never infer it from evidence.
+    prefix = re.match(r"(?i)^\s*ticket=([^\s]+)\s+", prompt)
+    if prefix:
+        ticket_id = prefix[1].upper()
+        prompt = prompt[prefix.end() :]
+    elif ticket_id is None and prior.get("ticket") not in (None, "UNASSIGNED"):
+        ticket_id = prior["ticket"]
+    ref = audit("chat_turn", ticket_id)
     if prior.get("ticket", ref) != ref:
         prior = {}
     clean = "\n".join(guard.scrub(line) for line in prompt.splitlines())[:12000]
@@ -741,6 +759,8 @@ def chat_turn(
         ):
             errors.append(f"File {i} could not be read. Check the format and size.")
     user = {"role": "user", "content": clean, "files": list(safe_files)}
+    if ticket_id:
+        user["ticket"] = ref
     if not files and clean.lower().startswith(("check flow ", "prepare request")):
         reply = _design_followup(messages, clean, ticket_id)
         reply.update(role="assistant", state=prior)

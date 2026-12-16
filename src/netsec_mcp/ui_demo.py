@@ -5,12 +5,11 @@ import json
 import streamlit as st
 
 from netsec_mcp import agent, grc_guard
-from netsec_mcp.discovery import CONTEXT
+from netsec_mcp import ui_graphics as graphics
 from netsec_mcp.ingest import TYPES
 
 st.set_page_config(
     page_title="NetSec Engineering Copilot",
-    page_icon=":material/shield:",
     layout="wide",
 )
 st.html("""
@@ -18,7 +17,7 @@ st.html("""
 .stMainBlockContainer, [data-testid="stBottomBlockContainer"] {
     max-width: 1080px; margin-inline: auto;
 }
-.stMainBlockContainer { padding-top: 3.75rem; }
+.stMainBlockContainer { padding-top: 5.2rem; }
 h1 { letter-spacing: -.035em; }
 .st-key-posture, .st-key-starters button {
     background: #111827; border: 1px solid #263449; border-radius: 15px;
@@ -27,7 +26,7 @@ h1 { letter-spacing: -.035em; }
 .st-key-posture p { color: #cbd5e1; font-size: .86rem; margin: 0; }
 .st-key-posture strong { color: #f3f4f6; font-size: .95rem; }
 .st-key-starters button {
-    min-height: 8.75rem; padding: 1.35rem; text-align: left;
+    min-height: 8.75rem; padding: 1.35rem 1.35rem 1.35rem 5.2rem; text-align: left;
     justify-content: flex-start; align-items: flex-start; gap: .9rem;
     transition: background .16s, border-color .16s;
 }
@@ -38,12 +37,37 @@ h1 { letter-spacing: -.035em; }
 .st-key-starters button strong {
     color: #f3f4f6; font-size: 1.06rem; line-height: 1.9;
 }
-.st-key-starters button [data-testid="stIconMaterial"] {
-    color: #34d399; font-size: 1.55rem;
+.st-key-starters button > div, .st-key-launchers button > div { width:100%; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { font-size:.77rem; }
+[data-testid="stSidebar"] hr { margin:.65rem 0; }
+.card-art { height: 0; position: relative; z-index: 1; pointer-events: none; }
+.card-art svg { position: absolute; left: 1.3rem; top: 1.5rem; }
+.trust-flow {
+    display:flex; align-items:center; padding:1.25rem .8rem; gap:.15rem;
+    background:#111827; border:1px solid #263449; border-radius:15px;
+}
+.flow-stage { display:flex; flex:1; flex-direction:column; align-items:center;
+    gap:.28rem; text-align:center; font-size:.86rem; }
+.flow-stage span { min-height: 2.95em; color:#aabbd1; font-size:.74rem; }
+.flow-arrow { flex-shrink:0; width:3%; }
+.st-key-launchers button {
+    justify-content:flex-start; text-align:left; border-color:#263449;
+    padding:.7rem .85rem; background:#111827;
+}
+.st-key-launchers button:hover { border-color:#10B981; }
+.st-key-launchers button p { text-align:left; font-size:.9rem; }
+.st-key-home button { font-weight:650; color:#071d1c; }
+@media (max-width: 1024px) {
+    .trust-flow { flex-direction:column; padding:.8rem 1rem; }
+    .flow-stage { flex-direction:row; width:100%; text-align:left; gap:.75rem; }
+    .flow-stage span { min-height:auto; }
+    .flow-stage svg { flex-shrink:0; width:28px; height:28px; }
+    .flow-arrow { align-self:flex-start; width:28px; transform:rotate(90deg) scale(.55); }
 }
 @media (max-width: 640px) {
-    .st-key-starters button { min-height: auto; padding: .9rem; }
-    .st-key-posture { padding: .75rem; }
+    .st-key-starters button { min-height:auto; padding:.9rem .9rem .9rem 4.6rem; }
+    .card-art svg { left:.95rem; top:1rem; }
+    .st-key-posture { padding:.75rem; }
 }
 </style>
 """)
@@ -52,22 +76,22 @@ STARTERS = (
     (
         "Troubleshoot & Packet RCA",
         "Investigate ZPA -> Palo Alto -> AWS WAF HTTP 403 & body-size block",
-        "troubleshoot",
+        "rca",
     ),
     (
         "Hybrid AWS + Azure Architecture",
         "Design a PCI-DSS hybrid AWS + Azure network with Check Point & Palo Alto",
-        "hub",
+        "mesh",
     ),
     (
         "Guided NAT / Policy Change",
         "Draft a DNAT rule on Palo Alto (guided parameter intake)",
-        "rule",
+        "nat",
     ),
     (
         "BGP & WAN Troubleshooting",
         "Troubleshoot a BGP session that is down after a WAN failover",
-        "route",
+        "bgp",
     ),
 )
 st.session_state.setdefault("messages", [])
@@ -92,17 +116,6 @@ def posture():
         )
         for column, (label, value, tone) in zip(st.columns(4), labels):
             column.markdown(f":{tone}[●] **{label}**  \n{value}")
-
-
-@st.fragment(run_every="5s")
-def audit_status():
-    try:
-        rows = grc_guard.verify()
-        st.caption(f"{len(rows)} events · SHA-256 · Refreshes every 5s")
-        with st.expander("audit_trail.jsonl"):
-            st.json(rows[-10:][::-1], expanded=False)
-    except (ValueError, OSError):
-        st.error("Audit chain unavailable or invalid. Investigate before continuing.")
 
 
 def artifacts(draft, index):
@@ -170,6 +183,8 @@ def render(message, index):
                         st.markdown("- " + item)
         elif message.get("content"):
             st.text(message["content"])
+        if message.get("ticket"):
+            st.caption(message["ticket"])
         for source in message.get("files", []):
             st.caption(source)
         if message["role"] == "user":
@@ -218,47 +233,62 @@ def render(message, index):
             )
 
 
-with st.sidebar:
-    st.subheader("Workspace context")
-    ticket = st.text_input(
-        "ServiceNow Ticket ID (optional)", placeholder="INC or CHG", key="ticket"
-    )
-    context = st.multiselect(
-        "Target Vendor / Cloud Filter",
-        CONTEXT,
-        key="context",
-        placeholder="All platforms",
-    )
-    st.divider()
-    st.subheader("Live Audit Chain Inspector")
-    audit_status()
-    st.divider()
-    st.subheader("Reset Conversation")
-    if st.button("Clear chat", icon=":material/restart_alt:", width="stretch"):
-        st.session_state.messages = []
-        st.session_state.guard = grc_guard.Session()
-        st.rerun()
+LAUNCHERS = {
+    "Troubleshoot & Packet RCA": "Troubleshoot a network issue and review packet evidence",
+    "Hybrid AWS + Azure Design": STARTERS[1][1],
+    "Draft NAT / Policy Change": "Draft a NAT rule",
+    "Configure BGP / WAN Routing": "Configure BGP peering",
+}
 
-st.title("NetSec Engineering Copilot")
+
+def main_menu():
+    st.session_state.messages = []
+    st.session_state.guard = grc_guard.Session()
+
+
+starter = None
+with st.sidebar:
+    with st.container(horizontal=True, vertical_alignment="center", wrap=False):
+        st.markdown(graphics.icon("brand", 52), width="content", unsafe_allow_html=True)
+        st.subheader("Main Menu")
+    with st.container(key="home"):
+        st.button(
+            "+ Main Menu / New Chat",
+            type="primary",
+            width="stretch",
+            on_click=main_menu,
+        )
+    st.divider()
+    with st.container(key="launchers"):
+        for label, prompt in LAUNCHERS.items():
+            if st.button(label, width="stretch"):
+                starter = prompt
+    st.divider()
+    st.caption("GRC Guard: PCI-DSS / GLBA / FFIEC \u00b7 Read-Only")
+
+with st.container(horizontal=True, vertical_alignment="center", wrap=False):
+    st.markdown(graphics.icon("brand", 51), width="content", unsafe_allow_html=True)
+    st.title("NetSec Engineering Copilot")
 posture()
 st.caption("Multi-Vendor Firewall · SASE · WAF · Financial GRC & GitOps Lifecycle")
 messages = st.session_state.messages
-starter = None
 for i, message in enumerate(messages):
     render(message, i)
 if not any(message["role"] == "user" for message in messages):
+    st.markdown(graphics.banner(), unsafe_allow_html=True)
     st.subheader("What would you like to work on?")
     with st.container(key="starters"):
         for offset in (0, 2):
             for column, (title, prompt, icon) in zip(
                 st.columns(2), STARTERS[offset : offset + 2]
             ):
-                if column.button(
-                    f"**{title}**  \n{prompt}",
-                    icon=f":material/{icon}:",
-                    width="stretch",
-                ):
-                    starter = prompt
+                with column.container(gap=None):
+                    st.markdown(
+                        f'<div class="card-art">{graphics.icon(icon)}</div>',
+                        unsafe_allow_html=True,
+                    )
+                    if st.button(f"**{title}**  \n{prompt}", width="stretch"):
+                        starter = prompt
     st.caption(
         "Offline workspace · Use synthetic data. Drafts retain network settings locally. Never enter credentials."
     )
@@ -269,7 +299,7 @@ with st.expander("Explore complete examples with synthetic data"):
         if column.button(title, width="stretch"):
             sample = example
 entry = st.chat_input(
-    "Ask about a network issue, design or change…",
+    "Ask about a network issue, design or change, or type menu…",
     accept_file="multiple",
     file_type=TYPES,
     max_chars=12000,
@@ -278,17 +308,17 @@ entry = st.chat_input(
 if starter or sample or entry:
     try:
         with st.spinner("Reviewing the request"):
-            agent.chat_turn(
+            reply = agent.chat_turn(
                 messages,
                 starter or sample or entry.text,
                 files=[]
                 if starter or sample
                 else [(f.name, f.getvalue()) for f in entry.files],
-                context=[] if sample else context,
-                ticket_id=ticket,
                 session=st.session_state.guard,
                 new=bool(starter or sample),
             )
+            if reply.get("navigation") == "menu":
+                main_menu()
         st.rerun()
     except (ValueError, OSError) as exc:
         st.error(str(exc))

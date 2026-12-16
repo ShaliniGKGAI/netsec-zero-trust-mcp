@@ -99,8 +99,7 @@ def test_three_stage_modify(tmp_path, monkeypatch):
         == "Multi-Vendor Firewall \u00b7 SASE \u00b7 WAF \u00b7 Financial GRC & GitOps Lifecycle"
     )
     assert not ui.tabs and ui.chat_input
-    ui.text_input[0].set_value("CHG0001234").run()
-    ui.chat_input[0].set_value("Configure Juniper SRX DNAT").run()
+    ui.chat_input[0].set_value("ticket=CHG0001234 Configure Juniper SRX DNAT").run()
     assert not ui.get("download_button")
     ui.chat_input[0].set_value(
         "from partner 192.0.2.1 to outside 198.51.100.1; translated ip 203.0.113.5:8443; proxy arp yes; return route yes"
@@ -109,5 +108,5 @@ def test_three_stage_modify(tmp_path, monkeypatch):
     assert "CHG0001234" in ui.text[-1].value
     assert json.loads(ui.json[0].value)["category"] == "nat"
     assert any("show chassis cluster status" in code.value for code in ui.code)
-    next(b for b in ui.button if b.label == "Clear chat").click().run()
+    next(b for b in ui.button if b.label == "+ Main Menu / New Chat").click().run()
     assert not ui.get("download_button") and not ui.session_state.messages
